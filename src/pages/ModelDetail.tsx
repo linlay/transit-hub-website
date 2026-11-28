@@ -9,6 +9,7 @@ import { RefreshButton } from "../components/RefreshButton";
 import { api } from "../lib/api";
 import { useI18n } from "../lib/i18n";
 import {
+  modelAuthHeader,
   modelCurlExample,
   modelGatewayURL,
   modelReloadCurl,
@@ -44,7 +45,7 @@ export function ModelDetail() {
   const curl = modelCurlExample(data);
   const yaml = modelYAMLExample(data);
   const gatewayURL = modelGatewayURL(data);
-  const auth = data.protocol === "anthropic" ? "x-api-key: $CLIENT_API_KEY" : "Authorization: Bearer $CLIENT_API_KEY";
+  const auth = modelAuthHeader(data.protocol);
 
   return (
     <section className="page model-detail-page">

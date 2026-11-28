@@ -91,6 +91,7 @@ export function Models() {
               <option value="">{t("All protocols")}</option>
               <option value="openai">OpenAI</option>
               <option value="anthropic">Anthropic</option>
+              <option value="gemini">Gemini</option>
               <option value="dashscope_tts">DashScope TTS</option>
               <option value="minimax_tts">MiniMax TTS</option>
             </Select>

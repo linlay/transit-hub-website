@@ -3,7 +3,13 @@ import type { AdminModel } from "./types";
 
 export function modelGatewayURL(model: AdminModel): string {
   if (!model.gateway_path) return "";
-  return `${runtimeAPIBaseURL()}${model.gateway_path}`;
+  return `${runtimeAPIBaseURL()}${model.gateway_path}${model.protocol === "gemini" ? "?alt=sse" : ""}`;
+}
+
+export function modelAuthHeader(protocol: string): string {
+  if (protocol === "gemini") return "x-goog-api-key: $CLIENT_API_KEY";
+  if (protocol === "anthropic") return "x-api-key: $CLIENT_API_KEY";
+  return "Authorization: Bearer $CLIENT_API_KEY";
 }
 
 export function modelCurlExample(model: AdminModel): string {
@@ -11,31 +17,26 @@ export function modelCurlExample(model: AdminModel): string {
   if (!url) return "";
 
   let body: Record<string, unknown>;
-  let authHeader: string;
   if (model.protocol === "minimax_tts" && model.type === "tts") {
-    authHeader = "Authorization: Bearer $CLIENT_API_KEY";
     body = {model: model.public_model, text: "hello", stream: false, output_format: "hex", voice_setting: {voice_id: "male-qn-qingse"}};
   } else if (model.protocol === "dashscope_tts" && model.type === "tts") {
-    authHeader = "Authorization: Bearer $CLIENT_API_KEY";
     body = {model: model.public_model, input: {text: "hello", voice: "Cherry"}};
+  } else if (model.protocol === "gemini" && model.type === "chat") {
+    body = {contents: [{role: "user", parts: [{text: "hello"}]}]};
   } else if (model.protocol === "anthropic" && model.type === "chat") {
-    authHeader = "x-api-key: $CLIENT_API_KEY";
     body = {
       model: model.public_model,
       max_tokens: 256,
       messages: [{ role: "user", content: "hello" }],
     };
   } else if (model.protocol === "openai" && model.type === "chat") {
-    authHeader = "Authorization: Bearer $CLIENT_API_KEY";
     body = {
       model: model.public_model,
       messages: [{ role: "user", content: "hello" }],
     };
   } else if (model.protocol === "openai" && model.type === "embedding") {
-    authHeader = "Authorization: Bearer $CLIENT_API_KEY";
     body = { model: model.public_model, input: "hello" };
   } else if (model.protocol === "openai" && model.type === "image-generation") {
-    authHeader = "Authorization: Bearer $CLIENT_API_KEY";
     body = {
       model: model.public_model,
       prompt: "a clean transit hub at sunrise",
@@ -47,8 +48,8 @@ export function modelCurlExample(model: AdminModel): string {
   }
 
   return [
-    `curl -sS ${shellQuote(url)} \\`,
-    `  -H "${authHeader}" \\`,
+    `curl -sS${model.protocol === "gemini" ? " -N" : ""} ${shellQuote(url)} \\`,
+    `  -H "${modelAuthHeader(model.protocol)}" \\`,
     `  -H "Content-Type: application/json" \\`,
     `  -d ${shellQuote(JSON.stringify(body, null, 2))}`,
   ].join("\n");
@@ -66,7 +67,7 @@ export function modelYAMLExample(model: AdminModel): string {
     "headers: {}",
   ];
 
-  if (model.endpoint_key && model.upstream_path) {
+  if (model.protocol !== "gemini" && model.endpoint_key && model.upstream_path) {
     lines.push("endpoints:", `  ${model.endpoint_key}: ${yamlQuote(model.upstream_path)}`);
   }
   lines.push(

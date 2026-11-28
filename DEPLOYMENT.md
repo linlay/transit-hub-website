@@ -228,6 +228,8 @@ env:
 
 只有当 API 的公网路径和页面路径不一致时，才需要配置 `VITE_API_BASE_URL`。大多数部署不需要设置它。
 
+Gemini 的 `/v1beta/` 使用同样的路径前缀和 Ingress rewrite 规则。容器 Nginx 对该入口关闭响应缓冲，以便客户端即时读取 SSE。外层 Ingress 或反向代理也需要将 `/v1beta/` 转发到 website 并关闭响应缓冲。
+
 ## Nginx ConfigMap 注意事项
 
 当前镜像启动时会自动完成这些工作：

@@ -135,21 +135,23 @@ EOF
 EOF
 }
 
-write_v1_locations() {
+write_model_api_locations() {
   prefix="$1"
-  cat <<EOF
-    location ${prefix}/v1/ {
-        proxy_pass ${TRANSIT_HUB_UPSTREAM}/v1/;
+  for version in v1 v1beta; do
+    cat <<EOF
+    location ${prefix}/${version}/ {
+        proxy_pass ${TRANSIT_HUB_UPSTREAM}/${version}/;
 EOF
-  write_proxy_headers
-  write_upgrade_headers
-  cat <<'EOF'
+    write_proxy_headers
+    write_upgrade_headers
+    cat <<'EOF'
         proxy_buffering off;
         proxy_read_timeout 3600s;
         proxy_send_timeout 3600s;
     }
 
 EOF
+  done
 }
 
 write_provider_locations() {
@@ -272,7 +274,7 @@ server {
 EOF
   write_admin_locations "$API_LOCATION_PREFIX"
   write_api_locations "$API_LOCATION_PREFIX"
-  write_v1_locations "$API_LOCATION_PREFIX"
+  write_model_api_locations "$API_LOCATION_PREFIX"
   write_provider_locations "$API_LOCATION_PREFIX"
   write_mcp_locations "$API_LOCATION_PREFIX"
   write_app_locations
