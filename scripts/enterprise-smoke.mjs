@@ -7,7 +7,6 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { transformWithEsbuild } from 'vite';
 import ts from 'typescript';
-import { parse as parseYAML } from 'yaml';
 import { checkCompactUI } from './compact-ui-check.mjs';
 import { financeFixture } from './finance-fixtures.mjs';
 import { integrationFixture, syntheticToken } from './integration-fixtures.mjs';
@@ -29,7 +28,7 @@ const messages={...baseTranslations,...enterpriseZhCN};
 const output=process.env.UI_SCREENSHOT_DIR || '/private/tmp/transit-hub-ui-review';
 await mkdir(output,{recursive:true});
 const org={id:'vo_demo',code:'platform',name:'平台研发组',org_type:'project',status:'active',revision:1,description:'',source_department_id:'',weekly_quota_microcredits:'1000000000',five_hour_quota_microcredits:'0',default_member_weekly_cap_microcredits:'100000000',default_member_five_hour_cap_microcredits:'0',models_mode:'member',allowed_models:[],alert_thresholds:[80,100],webhook_url:''};
-const yaml='name: demo\nprotocol: openai\nbase_url: https://example.invalid\ndata_region: domestic\nmodels:\n  - public: demo-model\n    upstream: upstream-demo\npools:\n  - name: primary\n    accounts:\n      - name: main\n        api_key: "${secret:account/primary/main}"\n';
+const yaml='name: demo\nprotocol: openai\nbase_url: https://example.invalid\ndata_region: domestic\nmodels:\n  - public: demo-model\n    upstream: upstream-demo\npools:\n  - name: primary\n    accounts:\n      - name: main\n        api_key: "[redacted]"\n';
 const model={protocol:'openai',public_model:'demo-model',display_name:'演示模型',type:'chat',enabled:true,provider:'demo',upstream_model:'upstream-demo',provider_base_url:'https://example.invalid',owned_by:'demo',created_at:'2026-11-11T00:00:00Z',default_pool:'primary',configured_pool:'primary',effective_pool:'primary',override_valid:true,gateway_path:'/v1/chat/completions',upstream_path:'/v1/chat/completions',upstream_url:'https://example.invalid/v1/chat/completions',candidates:[{provider:'demo',pool:'primary',upstream_model:'upstream-demo',priority:0,weight:1,data_region:'domestic',enabled_accounts:2,enabled:true}]};
 const trafficBucket={bucket:'2026-11-15T00:00:00Z',requests:30,unique_api_keys:4,request_tokens:12000,response_tokens:8000,total_tokens:20000,cache_hit_tokens:3000,cache_miss_tokens:9000,cache_total_tokens:12000,cache_hit_rate:0.25,charged_microcredits:'2500000',error_requests:1,average_latency_ms:450,models:[{model:'demo-model',requests:30,total_tokens:20000}]};
 const otherModel={...model,protocol:'anthropic',display_name:'备用模型',provider:'other-channel',candidates:[{...model.candidates[0],provider:'other-channel',upstream_model:'other-upstream'}]};
@@ -84,8 +83,7 @@ try{
    else if(p==='/admin/managed-people')data={items:[personal]};
    else if(p==='/admin/employees/staff-01')data={name:'演示员工',subject:'staff-01',department_path:'/研发部',principal_id:'key_demo',budget_checks:[{scope_type:'vo',window:'week',quota_microcredits:'1000000000',used_microcredits:'120000'}]};
    else if(p==='/admin/catalog')data={protocol:'openai',public_model:'demo-model',display_name:'演示模型',allowed_regions:['domestic'],retry_policy:{max_attempts:3,first_byte_timeout:'30s',max_elapsed:'90s'}};
-   else if(p==='/admin/provider-configs')data={items:[{name:'demo',yaml,revision:1}],version:1};
-   else if(p==='/admin/config-versions')data={items:[{id:1,created_at:'2026-11-11T00:00:00Z',reason:'首次导入'}]};
+   else if(p==='/admin/provider-configs')data={items:[{name:'demo',yaml}],source:'yaml',read_only:true,version:0};
    else if(p==='/admin/users')data={items:[{id:'usr_demo',username:'manager',role:'user',managed_orgs:['vo_demo'],managed_principals:['key_demo'],status:'active',created_at:'2026-11-11T00:00:00Z',updated_at:'2026-11-11T00:00:00Z'}]};
    else if(p.startsWith('/admin/ledger/') && !p.endsWith('/reconcile'))data={items:[{day:'2026-11-11',requests:3,charged_microcredits:'120000',upstream_currency:'CNY',upstream_cost_micros:'11000'}]};
    data=integrationFixture(url,role)??financeFixture(url)??data;
@@ -201,16 +199,7 @@ try{
    if(route===modelRoute){await page.getByRole('heading',{name:msg('Candidate channels')}).waitFor();assert.equal(await page.getByLabel(msg('Public model'),{exact:true}).count(),0);assert.equal(await page.getByRole('cell',{name:'other-channel',exact:true}).count(),0);await page.getByRole('heading',{name:msg('Current route')}).waitFor();}
    if(route==='/models/anthropic/demo-model/routing'){await page.getByRole('cell',{name:'other-channel',exact:true}).waitFor();assert.equal(await page.getByRole('cell',{name:'demo',exact:true}).count(),0);}
    if(route==='/models'){
-    assert.equal(await page.locator('.topbar').getByRole('button',{name:msg('Add model'),exact:true}).count(),1);
-    await page.locator('.topbar').getByRole('button',{name:msg('Add model'),exact:true}).click();
-    const create=page.getByRole('dialog');await create.getByLabel(msg('Select channel'),{exact:true}).selectOption('demo');
-    await create.getByLabel(msg('Public model'),{exact:true}).fill('new-demo');await create.getByLabel(msg('Upstream model'),{exact:true}).fill('upstream-new');await create.getByLabel(msg('Change reason'),{exact:true}).fill('Add a synthetic model');
-    assert.equal(await create.getByRole('button',{name:msg('Add model'),exact:true}).isDisabled(),true);
-    await create.getByRole('button',{name:msg('Preview changes'),exact:true}).click();await create.getByRole('status').waitFor();
-    assert.equal(writes.at(-1).body.dry_run,true);let changed=parseYAML(writes.at(-1).body.yaml);assert.equal(changed.models.length,2);assert.equal(changed.pools[0].accounts[0].api_key,'${secret:account/primary/main}');
-    await create.getByLabel(msg('Upstream model'),{exact:true}).fill('upstream-final');assert.equal(await create.getByRole('button',{name:msg('Add model'),exact:true}).isDisabled(),true);
-    await create.getByRole('button',{name:msg('Preview changes'),exact:true}).click();await create.getByRole('status').waitFor();await page.screenshot({path:path.join(output,`${locale}-add-model-dialog.png`)});
-    await create.getByRole('button',{name:msg('Add model'),exact:true}).click();await create.waitFor({state:'detached'});assert.equal(writes.at(-1).body.dry_run,false);assert.equal(parseYAML(writes.at(-1).body.yaml).models.at(-1).upstream,'upstream-final');
+    assert.equal(await page.getByRole('button',{name:msg('Add model'),exact:true}).count(),0);
     await page.goto(address+'/models?q=demo');
     await page.getByRole('link',{name:msg('View routes for {model}',{model:model.display_name}),exact:true}).press('Enter');
     await page.waitForURL('**'+modelRoute);await page.getByRole('heading',{name:msg('Candidate channels')}).waitFor();
@@ -238,16 +227,24 @@ await page.getByRole('link',{name:msg('Routing'),exact:true}).click();await page
     await page.getByRole('heading',{name:'demo',exact:true}).waitFor();
     assert.equal(await page.locator('.channel-navigation').count(),0);
     await page.screenshot({path:path.join(output,`${locale}-${role}-channel-status.png`),fullPage:true});
-    await page.getByRole('link',{name:msg('Configure {channel}',{channel:'demo'}),exact:true}).click();
+    await page.getByRole('link',{name:msg('View configuration for {channel}',{channel:'demo'}),exact:true}).click();
     await page.waitForURL('**/providers?tab=configuration&channel=demo');
     await page.getByRole('dialog').waitFor();
-    await page.waitForFunction(()=>document.querySelector('dialog input:disabled')?.value==='demo');
-    assert.equal(await page.getByLabel(msg('Channel name'),{exact:true}).inputValue(),'demo');
-    assert.equal(await page.locator('.channel-navigation').count(),0);
-    await page.keyboard.press('Escape');await page.getByRole('dialog').waitFor({state:'detached'});
-    await page.locator('.topbar').getByRole('button',{name:msg('New channel'),exact:true}).click();await page.getByRole('dialog').getByRole('heading',{name:msg('New channel'),exact:true}).waitFor();assert.equal(await page.getByRole('dialog').getByLabel(msg('Channel name'),{exact:true}).inputValue(),'');await page.screenshot({path:path.join(output,`${locale}-new-channel-dialog.png`)});await page.keyboard.press('Escape');await page.getByRole('dialog').waitFor({state:'detached'});
+    const dialog=page.getByRole('dialog');
+    await dialog.getByLabel(msg('Channel YAML'),{exact:true}).waitFor();
+    assert.equal(await dialog.getByLabel(msg('Channel name'),{exact:true}).inputValue(),'demo');
+    assert.equal(await dialog.getByLabel(msg('Channel YAML'),{exact:true}).isEditable(),false);
+    await dialog.getByRole('button',{name:msg('Reload provider files'),exact:true}).click();
+    await dialog.getByText(msg('Provider files reloaded.'),{exact:true}).waitFor();
+    assert.equal(writes.at(-1).p,'/admin/providers/reload');
+    await page.keyboard.press('Escape');await dialog.waitFor({state:'detached'});
+    assert.equal(await page.getByRole('button',{name:msg('New channel'),exact:true}).count(),0);
    }
-   if(route==='/provider-configuration'){await page.waitForURL('**/providers?tab=configuration');await page.getByRole('button',{name:'demo · r1'}).click();await page.getByRole('button',{name:msg('Form'),exact:true}).click();await page.getByRole('heading',{name:msg('Model mappings')}).waitFor();await page.getByRole('button',{name:'YAML',exact:true}).click();assert.ok((await page.getByLabel(msg('Channel YAML'),{exact:true}).inputValue()).includes('${secret:'));}
+   if(route==='/provider-configuration'){
+    await page.waitForURL('**/providers?tab=configuration');
+    const yamlField=page.getByLabel(msg('Channel YAML'),{exact:true});
+    await yamlField.waitFor();assert.ok((await yamlField.inputValue()).includes('[redacted]'));
+   }
    if(route==='/organizations/vo_demo' && role==='user') {assert.equal(await page.getByRole('button',{name:msg('Confirm archive')}).count(),0);assert.equal(await page.getByLabel(msg('Weekly budget / Credits'),{exact:true}).count(),0);}
    if(route==='/organizations'){
     assert.equal(await page.locator('.main-content > .page > .panel > .panel-heading').count(),0);
@@ -311,7 +308,6 @@ await page.getByRole('link',{name:msg('Routing'),exact:true}).click();await page
    for(const target of ['/models',modelRoute,'/providers','/providers?tab=configuration&channel=demo','/directory','/organizations','/pricing','/upstream-pricing','/ledger','/audit-logs','/mcp-access','/request-trace',...(role==='super_admin'?['/users']:[])]){
     await page.goto(address+target);await page.locator('main section.page').first().waitFor();
     if(target===modelRoute)await page.getByRole('heading',{name:msg('Candidate channels')}).waitFor();
-    if(target==='/models'){await page.locator('.topbar').getByRole('button',{name:msg('Add model'),exact:true}).click();await page.getByRole('dialog').waitFor();assert.equal(await page.getByRole('dialog').evaluate(e=>e.scrollWidth>e.clientWidth+2),false,'model create mobile dialog overflows');await page.screenshot({path:path.join(output,`${locale}-${role}-mobile-model-dialog.png`)});await page.keyboard.press('Escape');await page.getByRole('dialog').waitFor({state:'detached'});}
     if(target==='/ledger')await page.getByRole('button',{name:msg('View details'),exact:true}).first().waitFor();
     if(target==='/providers')await page.getByRole('heading',{name:'demo',exact:true}).waitFor();
     if(role==='super_admin'&&['/users','/organizations','/directory','/pricing','/upstream-pricing','/ledger','/mcp-access'].includes(target)){

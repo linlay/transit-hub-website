@@ -22,7 +22,7 @@ import type { ProviderAccountUsage, ProviderQuotaAccount, ProviderUsage } from "
 type ProviderSortKey = "requests" | "total_tokens" | "cache_hit_tokens" | "cache_miss_tokens" | "error_requests" | "average_latency_ms" | "charged_microcredits";
 type AccountSortKey = "requests" | "total_tokens";
 
-export function Providers({ onCreate, onConfigure }: { onCreate: () => void; onConfigure: () => void }) {
+export function Providers({ onConfigure }: { onConfigure: () => void }) {
   const { t } = useI18n();
   const providers = useQuery({ queryKey: ["providers"], queryFn: api.providers, refetchInterval: PAGE_REFETCH_INTERVAL_MS });
   const usage = useQuery({ queryKey: ["provider-usage"], queryFn: () => api.providerUsage(), refetchInterval: PAGE_REFETCH_INTERVAL_MS });
@@ -62,7 +62,7 @@ export function Providers({ onCreate, onConfigure }: { onCreate: () => void; onC
     );
   }
 
-  usePageActions(<><RefreshButton isRefreshing={isRefreshing} onClick={() => Promise.all([providers.refetch(), usage.refetch(), quota.refetch()])} /><button onClick={onConfigure}>{t("Channel configuration")}</button><button className="primary" onClick={onCreate}>{t("New channel")}</button></>, [t, isRefreshing, providers.refetch, usage.refetch, quota.refetch, onCreate, onConfigure]);
+  usePageActions(<><RefreshButton isRefreshing={isRefreshing} onClick={() => Promise.all([providers.refetch(), usage.refetch(), quota.refetch()])} /><button onClick={onConfigure}>{t("Channel configuration")}</button></>, [t, isRefreshing, providers.refetch, usage.refetch, quota.refetch, onConfigure]);
 
   return (
     <>
@@ -136,7 +136,7 @@ export function Providers({ onCreate, onConfigure }: { onCreate: () => void; onC
               </span>
             </div>
             <div className="table-actions">
-              <Link className="channel-configure" aria-label={t("Configure {channel}", { channel: provider.name })} to={`/providers?${new URLSearchParams({ tab: "configuration", channel: provider.name })}`}>{t("Configure")}</Link>
+              <Link className="channel-configure" aria-label={t("View configuration for {channel}", { channel: provider.name })} to={`/providers?${new URLSearchParams({ tab: "configuration", channel: provider.name })}`}>{t("Channel configuration")}</Link>
               {renderConnectivityAction({ provider: provider.name, resultKey: `provider:${provider.name}` }, t("Test provider"))}
             </div>
           </div>

@@ -67,7 +67,7 @@ compose.yml               website 容器部署入口。
 
 - 企业通用页面位于 `src/pages/Enterprise.tsx`，组织树位于 `src/pages/Directory.tsx`，管理员位于 `src/pages/Users.tsx`；路由、组织、目录、费用流水、审计、MCP、渠道配置、请求追踪和采购价复用同源 API。金额使用 bigint 转换，禁止浮点乘法传金额。
 - `RequireAuth` 和 Layout 按 super_admin / platform_admin / user 控制路由与导航；服务端仍负责最终授权。组织管理员只能访问所属组织的明细和成员上限。
-- 渠道编辑保留完整 YAML 结构，敏感字段只能填写凭据引用；真正凭据使用独立密码框提交，不写到预览或模型上下文。`yaml` 配置源显示只读提示。
+- 渠道配置对话框展示当前生效的脱敏 YAML，可导出、重载部署目录。供应商、账号、模型映射在服务端 providers 目录维护。
 - 新增或修改表单需保证 label 的可访问名称稳定；新页面主容器使用 enterprise-page，表格在手机上内部滚动，不把页面撑宽。
 - `/mcp` 是独立精确代理位置，关闭响应缓冲；须同时覆盖根路径、子路径和 Ingress rewrite 场景。
 - 页面使用 React.lazy 分包，普通组织管理员不需要加载图表和所有配置编辑代码。

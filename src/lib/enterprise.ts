@@ -2,7 +2,7 @@ import { API_BASE_URL } from "./env";
 import { APIError } from "./api";
 
 export type Row = Record<string, unknown>;
-export type ProviderDocument = { name: string; yaml: string; revision: number };
+export type ProviderDocument = { name: string; yaml: string };
 export type Organization = {
   id: string; code: string; name: string; description: string; org_type: "project" | "department";
   source_department_id: string; admin_vacant?:boolean; include_subdepartments?:boolean; status: "active" | "suspended" | "archived"; revision: number;

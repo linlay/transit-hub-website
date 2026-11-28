@@ -3,8 +3,7 @@ import { StatusPill } from "../components/StatusPill";
 import { ModelStatusControl } from "../components/ModelStatusControl";
 import { useListScroll } from "../lib/useListScroll";
 import { IconButton } from "../components/IconButton";
-import { useMemo, useState } from "react";
-import { ModelCreateDialog } from "../components/ModelCreateDialog";
+import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, Search, X } from "lucide-react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
@@ -23,7 +22,6 @@ export function Models() {
   const location = useLocation();
   const [params, setParams] = useSearchParams();
   const models = useQuery({ queryKey: ["models"], queryFn: api.models, refetchInterval: PAGE_REFETCH_INTERVAL_MS });
-  const [creating, setCreating] = useState(false);
   useListScroll(Boolean(models.data));
   const query = params.get("q") ?? "";
   const protocol = params.get("protocol") ?? "";
@@ -31,7 +29,7 @@ export function Models() {
   const provider = params.get("provider") ?? "";
   const allModels = models.data?.items ?? [];
 
-  usePageActions(<><RefreshButton isRefreshing={models.isFetching} onClick={() => models.refetch()} /><button className="primary" onClick={() => setCreating(true)}>{t("Add model")}</button></>, [t, models.isFetching, models.refetch]);
+  usePageActions(<RefreshButton isRefreshing={models.isFetching} onClick={() => models.refetch()} />, [models.isFetching, models.refetch]);
 
   const providers = useMemo(
     () => Array.from(new Set(allModels.map((model) => model.provider))).sort((a, b) => a.localeCompare(b)),
@@ -70,7 +68,6 @@ export function Models() {
 
   return (
     <section className="page list-page">
-      {creating && <ModelCreateDialog onClose={() => setCreating(false)} />}
       <section className="panel models-catalog-panel">
         <div className="toolbar models-toolbar">
           <div className="models-filters">

@@ -9,17 +9,10 @@ export function Channels() {
   const { t } = useI18n();
   const [params, setParams] = useSearchParams();
   const configuration = params.get("tab") === "configuration";
-  const open = useCallback((create: boolean) => {
-    const next = new URLSearchParams();
-    next.set("tab", "configuration");
-    if (create) next.set("new", "1");
-    setParams(next);
-  }, [setParams]);
-  const onCreate = useCallback(() => open(true), [open]);
-  const onConfigure = useCallback(() => open(false), [open]);
+  const onConfigure = useCallback(() => setParams({ tab: "configuration" }), [setParams]);
   return <section className="page enterprise-page channels-page">
-    <Providers onCreate={onCreate} onConfigure={onConfigure} />
-    {configuration && <ManagementDialog title={t(params.get("new") === "1" ? "New channel" : "Channel configuration")} onClose={() => setParams({})}>
+    <Providers onConfigure={onConfigure} />
+    {configuration && <ManagementDialog title={t("Channel configuration")} onClose={() => setParams({})}>
       <ProviderConfiguration />
     </ManagementDialog>}
   </section>;

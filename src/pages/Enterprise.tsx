@@ -8,8 +8,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api";
 import { enterpriseRequest as request, credits, microcredits, type Organization, type ProviderDocument, type Row } from "../lib/enterprise";
 import { API_BASE_URL } from "../lib/env";
-import { ProviderDocumentForm } from "../components/ProviderDocumentForm";
-import { parse as parseYAML, stringify as stringifyYAML } from "yaml";
 import { QueryFeedback } from "../components/QueryFeedback";
 import { ManagementDialog } from "../components/ManagementDialog";
 import { usePageActions } from "../components/Layout";
@@ -106,26 +104,39 @@ export function OrganizationDetail() {
 export function ProviderConfiguration() {
   const { t } = useI18n();
   const [params, setParams] = useSearchParams();
-  const selectedChannel = params.get("channel") ?? "";
+  const client = useQueryClient();
+  const docs = useQuery({
+    queryKey: ["provider-documents"],
+    queryFn: () => request<{ source: string; items: ProviderDocument[] }>("/admin/provider-configs"),
+  });
+  const reload = useMutation({
+    mutationFn: () => request("/admin/providers/reload", "POST"),
+    onSuccess: () => client.invalidateQueries(),
+  });
+  const selected = params.get("channel") ?? docs.data?.items[0]?.name;
+  const doc = docs.data?.items.find(item => item.name === selected);
 
-  const docs = useQuery({ queryKey: ["provider-documents"], queryFn: () => request<{ items: ProviderDocument[]; version: number; read_only?:boolean; source?:string; yaml_changed?:boolean; secrets?:Row[] }>("/admin/provider-configs") }); const versions = useQuery({ queryKey: ["config-versions"], queryFn: () => request<{ items: Row[] }>("/admin/config-versions") });
-  const [importYAML,setImportYAML] = useState(""); const [versionID,setVersionID] = useState(""); const snapshot = useQuery({queryKey:["config-snapshot",versionID],queryFn:()=>request<Row>(`/admin/config-versions/${versionID}`),enabled:Boolean(versionID)});
-  const [view, setView] = useState("form"); const [name, setName] = useState(""); const [yaml, setYAML] = useState(""); const [revision, setRevision] = useState(0); const [reason, setReason] = useState(""); const [secretName, setSecretName] = useState(""); const [secret, setSecret] = useState(""); const change = useWrite();
-  useEffect(() => {
-    const doc = docs.data?.items.find(item => item.name === selectedChannel);
-    setName(doc?.name ?? ""); setYAML(doc?.yaml ?? ""); setRevision(doc?.revision ?? 0); setSecret("");
-  }, [docs.data, selectedChannel]);
-  const choose = (doc?: ProviderDocument) => {
-    const next = new URLSearchParams(params);
-    if (doc) next.set("channel", doc.name); else next.delete("channel");
-    setParams(next);
-    setName(doc?.name ?? ""); setYAML(doc?.yaml ?? ""); setRevision(doc?.revision ?? 0); setSecret("");
-  };
-  function save(dry_run: boolean) { change.mutate({ path: `/admin/provider-configs/${encodeURIComponent(name)}`, method: "PUT", body: { yaml, revision, reason, dry_run } }); }
-  return <div className="enterprise-page channel-configuration"><section className="panel">{docs.data?.yaml_changed && <div role="alert"><p>{t("The YAML directory changed during rollback. Compare the current version with the documents to import first.")}</p><button onClick={()=>change.mutate({path:"/admin/provider-configs/acknowledge-yaml",body:{reason,dry_run:false}})}>{t("Acknowledge directory changes")}</button></div>}{docs.data?.read_only && <p role="status">{t("YAML mode is read-only. Edit the configuration files and reload.")}</p>}<div className="panel-heading"><h2>{t("Channel configuration")}</h2><button onClick={() => choose()}>{t("New channel")}</button></div><QueryFeedback query={docs} /><div className="enterprise-actions">{docs.data?.items.map(doc => <button key={doc.name} onClick={() => choose(doc)}>{doc.name} · r{doc.revision}</button>)}</div><div className="enterprise-grid">{view === "yaml" && <Field label={t("Channel name")}><input value={name} disabled={revision > 0} onChange={e => {setName(e.target.value);try{setYAML(stringifyYAML({...parseYAML(yaml),name:e.target.value}));}catch{}}} /></Field>}<Field label={t("Change reason")}><input value={reason} onChange={e => setReason(e.target.value)} /></Field></div><div className="enterprise-actions"><button onClick={() => setView("form")}>{t("Form")}</button><button onClick={() => setView("yaml")}>YAML</button></div>{view === "yaml" ? <Field label={t("Channel YAML")}><textarea className="enterprise-code" rows={20} spellCheck={false} value={yaml} onChange={e => setYAML(e.target.value)} /></Field> : <ProviderDocumentForm value={yaml} lockedName={revision>0} onChange={value=>{setYAML(value);if(revision===0){try{setName(String(parseYAML(value)?.name??""));}catch{}}}} />}<p className="muted-cell">{t("Use ${secret:name} references for account keys and sensitive fields. Accounts within one provider must share an upstream organization or project to preserve Responses sessions.")}</p><WriteButtons pending={change.isPending} enabled={Boolean(name && yaml)&&!docs.data?.read_only} preview={() => save(true)} apply={() => save(false)} /><MutationResult mutation={change} /></section>
-    <section className="panel"><h2>{t("Replace channel credential")}</h2><DataTable items={(docs.data?.secrets??[]).filter(item=>item.provider===name)} columns={["name","last4","key_id"]} /><div className="enterprise-grid"><Field label={t("Credential name, e.g. account/primary/main")}><input value={secretName} onChange={e => setSecretName(e.target.value)} /></Field><Field label={t("New credential")}><input type="password" autoComplete="new-password" value={secret} onChange={e => setSecret(e.target.value)} /></Field></div><button disabled={!name || !secret || !secretName || change.isPending || docs.data?.read_only} onClick={() => { change.mutate({ path: `/admin/provider-secrets/${encodeURIComponent(name)}/${secretName.split("/").map(encodeURIComponent).join("/")}`, method: "PUT", body: { value: secret, reason, dry_run: false } }); setSecret(""); }}>{t("Replace credential")}</button></section>
-    <section className="panel"><h2>{t("Import and export")}</h2><p className="muted-cell">{t("Exports contain only credential references. Imports may include multiple YAML documents; preview before publishing.")}</p><a href={`${API_BASE_URL}/admin/provider-configs/export`} download>{t("Export redacted configuration")}</a><Field label={t("Choose YAML files")}><input type="file" accept=".yaml,.yml" onChange={e => { const file=e.target.files?.[0]; if(file) void file.text().then(setImportYAML); }} /></Field><Field label={t("Import content")}><textarea className="enterprise-code" rows={8} value={importYAML} onChange={e=>setImportYAML(e.target.value)} /></Field><WriteButtons pending={change.isPending} enabled={Boolean(importYAML)&&!docs.data?.read_only} preview={()=>change.mutate({path:"/admin/provider-configs/import",body:{documents:[importYAML],expected_version:docs.data?.version??0,reason,dry_run:true}})} apply={()=>change.mutate({path:"/admin/provider-configs/import",body:{documents:[importYAML],expected_version:docs.data?.version??0,reason,dry_run:false}})} /></section>
-    <section className="panel"><h2>{t("Configuration versions")}</h2><QueryFeedback query={versions} /><div className="table-wrap"><table><thead><tr><th>{t("Version")}</th><th>{t("Created at")}</th><th>{t("Reason")}</th><th className="actions-cell">{t("Actions")}</th></tr></thead><tbody>{versions.data?.items.map(version => <tr key={String(version.id)}><td>{String(version.id)}</td><td>{String(version.created_at)}</td><td>{String(version.reason)}</td><td><button onClick={()=>setVersionID(String(version.id))}>{t("View snapshot")}</button><button onClick={() => change.mutate({ path: `/admin/config-versions/${version.id}/rollback`, body: { expected_head_version: docs.data?.version ?? 0, reason, dry_run: true } })}>{t("Preview rollback")}</button><button onClick={() => change.mutate({ path: `/admin/config-versions/${version.id}/rollback`, body: { expected_head_version: docs.data?.version ?? 0, reason, dry_run: false } })}>{t("Apply rollback")}</button></td></tr>)}</tbody></table></div>{versionID && <><h3>{t("Version")}{versionID} {t("and current configuration")}</h3><QueryFeedback query={snapshot} /><div className="enterprise-grid"><pre className="enterprise-result">{JSON.stringify(snapshot.data,null,2)}</pre><pre className="enterprise-result">{JSON.stringify(docs.data?.items,null,2)}</pre></div></>}</section></div>;
+  if (!docs.data) return <QueryFeedback query={docs} />;
+  if (docs.data.source === "db") return <p role="alert">{t("This server uses database channel configuration. Migrate its providers to YAML first.")}</p>;
+
+  return <div className="enterprise-page channel-configuration">
+    <p>{t("Edit the YAML files under CONFIG_DIR/providers, then reload to apply changes.")}</p>
+    <div className="enterprise-actions">
+      <button disabled={reload.isPending} onClick={() => reload.mutate()}>{t("Reload provider files")}</button>
+      <a href={`${API_BASE_URL}/admin/provider-configs/export`} download>{t("Export redacted configuration")}</a>
+    </div>
+    <QueryFeedback query={docs} />
+    <ErrorText error={reload.error} />
+    {reload.isSuccess && <p role="status">{t("Provider files reloaded.")}</p>}
+    {Boolean(docs.data?.items.length) && <Field label={t("Channel name")}>
+      <Select value={doc?.name ?? ""} onChange={event => setParams({ tab: "configuration", channel: event.target.value })}>
+        {!doc && <option value="">{t("Select channel")}</option>}
+        {docs.data?.items.map(item => <option key={item.name} value={item.name}>{item.name}</option>)}
+      </Select>
+    </Field>}
+    {doc && <Field label={t("Channel YAML")}><textarea className="enterprise-code" rows={20} readOnly value={doc.yaml} /></Field>}
+    {docs.data && !docs.data.items.length && <p>{t("No records yet")}</p>}
+  </div>;
 }
 
 export function LoginTicket() {
