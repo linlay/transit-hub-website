@@ -20,7 +20,7 @@ type DashboardRange = "all" | "today" | "7d" | "30d";
 export function Dashboard() {
   const { t } = useI18n();
   const [bucket, setBucket] = useState<TrafficBucketName>("day");
-  const [range, setRange] = useState<DashboardRange>("today");
+  const [range, setRange] = useState<DashboardRange>("all");
   const overview = useQuery({
     queryKey: ["dashboard", range, bucket],
     queryFn: () => loadDashboard(range, bucket),
