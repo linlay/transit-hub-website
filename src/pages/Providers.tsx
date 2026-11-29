@@ -76,19 +76,30 @@ export function Providers({ onConfigure }: { onConfigure: () => void }) {
           <span>{t("All time")}</span>
         </div>
         <div className="table-wrap">
-          <table>
+          <table className="provider-usage-table">
+            <colgroup />
+            <colgroup span={3} />
+            <colgroup span={3} />
+            <colgroup span={3} />
+            <colgroup />
             <thead>
+              <tr className="provider-usage-groups">
+                <th scope="col" rowSpan={2}>{t("Provider")}</th>
+                <th scope="colgroup" colSpan={3}>{t("Request metrics")}</th>
+                <th scope="colgroup" colSpan={3}>{t("Token usage")}</th>
+                <th scope="colgroup" colSpan={3}>{t("Cache")}</th>
+                <th scope="colgroup">{t("Billing")}</th>
+              </tr>
               <tr>
-                <th>{t("Provider")}</th>
-                <SortHeader sort={sort} sortKey="requests" onSort={toggleSort} className="numeric">{t("Requests")}</SortHeader>
-                <th className="numeric">{t("Input")}</th>
-                <th className="numeric">{t("Output")}</th>
-                <SortHeader sort={sort} sortKey="total_tokens" onSort={toggleSort} firstDirection="asc" className="numeric">{t("Total")}</SortHeader>
-                <SortHeader sort={sort} sortKey="cache_hit_tokens" onSort={toggleSort} firstDirection="asc" className="numeric">{t("Cache hit")}</SortHeader>
-                <SortHeader sort={sort} sortKey="cache_miss_tokens" onSort={toggleSort} firstDirection="asc" className="numeric">{t("Cache miss")}</SortHeader>
-                <th className="numeric">{t("Hit rate")}</th>
+                <SortHeader sort={sort} sortKey="requests" onSort={toggleSort} className="numeric">{t("Total")}</SortHeader>
                 <SortHeader sort={sort} sortKey="error_requests" onSort={toggleSort} className="numeric">{t("Errors")}</SortHeader>
-                <SortHeader sort={sort} sortKey="average_latency_ms" onSort={toggleSort} className="numeric">{t("Avg latency")}</SortHeader>
+                <SortHeader sort={sort} sortKey="average_latency_ms" onSort={toggleSort} className="numeric provider-duration-col" title={t("Average time from request start to completion, including streaming and retries.")}>{t("Avg total duration")}</SortHeader>
+                <th scope="col" className="numeric">{t("Input")}</th>
+                <th scope="col" className="numeric">{t("Output")}</th>
+                <SortHeader sort={sort} sortKey="total_tokens" onSort={toggleSort} firstDirection="asc" className="numeric">{t("Total")}</SortHeader>
+                <SortHeader sort={sort} sortKey="cache_hit_tokens" onSort={toggleSort} firstDirection="asc" className="numeric">{t("Hit tokens")}</SortHeader>
+                <SortHeader sort={sort} sortKey="cache_miss_tokens" onSort={toggleSort} firstDirection="asc" className="numeric">{t("Miss tokens")}</SortHeader>
+                <th scope="col" className="numeric">{t("Hit rate")}</th>
                 <SortHeader sort={sort} sortKey="charged_microcredits" onSort={toggleSort} className="numeric">{t("Cost")}</SortHeader>
               </tr>
             </thead>
@@ -97,15 +108,15 @@ export function Providers({ onConfigure }: { onConfigure: () => void }) {
                 <tr key={item.provider}>
                   <td>{item.provider}</td>
                   <td className="numeric">{integer(item.requests)}</td>
+                  <td className="numeric">{integer(item.error_requests)}</td>
+                  <td className="numeric provider-duration-col">{integer(Math.round(item.average_latency_ms))} ms</td>
                   <td className="numeric">{compactTokenCount(item.request_tokens)}</td>
                   <td className="numeric">{compactTokenCount(item.response_tokens)}</td>
                   <td className="numeric">{compactTokenCount(item.total_tokens)}</td>
                   <td className="numeric">{compactTokenCount(item.cache_hit_tokens)}</td>
                   <td className="numeric">{compactTokenCount(item.cache_miss_tokens)}</td>
                   <td className="numeric">{nullablePercent(item.cache_hit_rate)}</td>
-                  <td className="numeric">{integer(item.error_requests)}</td>
-                  <td className="numeric">{integer(item.average_latency_ms)} ms</td>
-                  <td className="numeric">{formatCredits(item.charged_microcredits)}</td>
+                  <td className="numeric">{formatCredits(item.charged_microcredits, 0)}</td>
                 </tr>
               ))}
               {!usage.data?.items?.length ? (
@@ -202,10 +213,10 @@ export function Providers({ onConfigure }: { onConfigure: () => void }) {
                       <th className="status-cell">{t("Status")}</th>
                       {telemetryUnavailable ? <>
                         <th className="numeric">{t("Requests")}</th>
-                        <th>{t("Tokens")}</th>
+                        <th>{t("Token usage")}</th>
                       </> : <>
                         <SortHeader sort={accountSort} sortKey="requests" onSort={key => toggleAccountSort(provider.name, key)} className="numeric">{t("Requests")}</SortHeader>
-                        <SortHeader sort={accountSort} sortKey="total_tokens" onSort={key => toggleAccountSort(provider.name, key)}>{t("Tokens")}</SortHeader>
+                        <SortHeader sort={accountSort} sortKey="total_tokens" onSort={key => toggleAccountSort(provider.name, key)}>{t("Token usage")}</SortHeader>
                       </>}
                       <th>{t("Weight")}</th>
                       <th>{t("Circuit")}</th>
@@ -342,9 +353,9 @@ function ProviderMetrics({ usage }: { usage: ProviderUsage }) {
   return (
     <div className="provider-metrics">
       <MetricCard label={t("Requests")} value={integer(usage.requests)} detail={t("{count} failed", { count: integer(usage.error_requests) })} />
-      <MetricCard label={t("Tokens")} value={compactTokenCount(usage.total_tokens)} detail={t("{count} input", { count: compactTokenCount(usage.request_tokens) })} />
+      <MetricCard label={t("Token usage")} value={compactTokenCount(usage.total_tokens)} detail={t("{count} input", { count: compactTokenCount(usage.request_tokens) })} />
       <MetricCard label={t("Cache hit")} value={nullablePercent(usage.cache_hit_rate)} detail={t("{count} cache tokens", { count: compactTokenCount(usage.cache_total_tokens) })} />
-      <MetricCard label={t("Cost")} value={formatCredits(usage.charged_microcredits)} detail={t("{count} ms avg", { count: integer(usage.average_latency_ms) })} />
+      <MetricCard label={t("Cost")} value={formatCredits(usage.charged_microcredits, 0)} detail={t("{count} ms avg", { count: integer(Math.round(usage.average_latency_ms)) })} />
     </div>
   );
 }

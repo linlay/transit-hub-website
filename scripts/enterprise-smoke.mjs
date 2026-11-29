@@ -62,6 +62,7 @@ try{
    window.Date=FixtureDate;
   },locale);
   const errors=[];const writes=[];const reads=[];
+  let employeeKey={...personal,id:'key_employee_demo',employee_identity:{subject:employee.subject},last_used_at:'2026-11-15T03:00:00Z'};
   await context.route('**/admin/**',async route=>{
    const request=route.request(),url=new URL(request.url()),p=url.pathname;
    if(request.method()==='GET')reads.push({p,query:Object.fromEntries(url.searchParams)});
@@ -71,6 +72,8 @@ try{
    else if(p==='/admin/traffic')data={items:[trafficBucket]};
    else if(p==='/admin/traffic/analytics')data={items:[trafficBucket],summary:trafficBucket,models:[],keys:[],options:{keys:[],models:[],providers:[]}};
    else if(p==='/admin/employee-auth')data={enabled:true,allowed_models:['*'],request_quota:0,token_quota:0,quota_microcredits:'0',rate_limits:[]};
+   else if(p==='/admin/employee-keys')data={items:[employeeKey],total:1};
+   else if(p==='/admin/providers/usage')data={items:[{...trafficBucket,provider:'demo'}],account_items:[]};
    else if(p==='/admin/virtual-orgs')data={items:[org]};
    else if(p==='/admin/virtual-orgs/vo_demo')data=org;
    else if(p.endsWith('/members'))data={items:[{principal_id:'key_demo',name:'演示员工',source:'employee',weekly_cap_microcredits:null,five_hour_cap_microcredits:null}]};
@@ -94,6 +97,14 @@ try{
     data={items:items.slice(offset,offset+limit),total:items.length,offset,limit};
    }
    if(request.method()!=='GET'){const body=request.postData()?request.postDataJSON():{};writes.push({p,body});data={applied:body?.dry_run===false,preview:{before:null,after:body},audit_id:1};if(p==='/admin/mcp-tokens'&&request.method()==='POST')data={token:syntheticToken,record:{id:'mcp_new_demo',name:body.name,scopes:body.scopes,expires_at:'2030-12-01T00:00:00Z'}};}
+   if(request.method()==='PATCH'&&p==='/admin/api-keys/'+employeeKey.id){
+    employeeKey={...employeeKey,status:writes.at(-1).body.status};
+    data=employeeKey;
+   }
+   if(request.method()==='POST'&&p==='/admin/api-keys/batch-policy'){
+    const input=writes.at(-1).body;
+    data={applied:input.expected_preview==='fixture-preview',preview:'fixture-preview',updated:input.ids.length,items:input.ids.map(id=>({id,name:personal.name,source:id===employeeKey.id?'employee':'admin',models:{before:[],after:input.models.models}}))};
+   }
    if(p==='/admin/requests/thr_demo_missing'){await route.fulfill({status:404,contentType:'application/json',body:JSON.stringify({error:'request not found'})});return;}
    await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(data)});
   });
@@ -132,7 +143,46 @@ try{
     await page.goto(address+route);
     await page.getByRole('link',{name:personal.name,exact:true}).waitFor();
    }
-   if(route==='/'||route==='/traffic'){await page.locator('.metric').filter({has:page.getByText(msg('Spend (Credits)'),{exact:true})}).getByText('2.5',{exact:true}).waitFor();}
+   if(route==='/'||route==='/traffic'){await page.locator('.metric').filter({has:page.getByText(msg('Spend (Credits)'),{exact:true})}).getByText('3',{exact:true}).waitFor();}
+   if(route==='/employee-keys'||route==='/grant-keys'){
+    const isEmployee=route==='/employee-keys';
+    const table=page.locator('table.key-table');
+    const row=table.locator('tbody tr').filter({has:page.getByRole('link',{name:isEmployee?employee.subject:personal.name,exact:true})});
+    await row.waitFor();
+    const toggle=page.getByRole('button',{name:msg('Select keys'),exact:true});
+    assert.equal(await toggle.evaluate(button=>button.nextElementSibling?.matches('label.search')),true);
+    await toggle.click();
+    const batchSettings=page.getByRole('button',{name:msg('Batch settings'),exact:true});
+    assert.equal(await batchSettings.isDisabled(),true);
+    await row.getByRole('checkbox').check();
+    for(const width of [1440,320]){
+     await page.setViewportSize({width,height:1000});
+     assert.equal((await table.locator('.key-period-col').boundingBox()).width,50);
+     assert.equal((await table.locator('.credential-date-col').boundingBox()).width,86);
+    }
+    await page.setViewportSize({width:1440,height:1000});
+    await batchSettings.click();
+    const dialog=page.getByRole('dialog');
+    await dialog.getByRole('checkbox',{name:'demo-model',exact:true}).check();
+    await dialog.getByRole('button',{name:msg('Preview changes'),exact:true}).click();
+    const apply=dialog.getByRole('button',{name:msg('Confirm and apply'),exact:true});
+    await apply.waitFor();
+    assert.deepEqual(writes.at(-1).body.ids,[isEmployee?employeeKey.id:personal.id]);
+    await apply.click();
+    await dialog.getByRole('button',{name:msg('Done'),exact:true}).click();
+    assert.equal(writes.at(-1).body.expected_preview,'fixture-preview');
+    await page.getByRole('button',{name:msg('Cancel selection'),exact:true}).click();
+    if(isEmployee){
+     const actions=row.getByRole('button',{name:msg('Actions for {name}',{name:employee.subject}),exact:true});
+     for(const [action,status,label] of [['Disable','disabled','Disabled'],['Enable','active','Active']]){
+      await actions.click();
+      await page.getByRole('menuitem',{name:msg(action),exact:true}).click();
+      await dialog.getByRole('button',{name:msg(action),exact:true}).click();
+      await row.getByText(msg(label),{exact:true}).waitFor();
+      assert.deepEqual(writes.at(-1).body,{status});
+     }
+    }
+   }
    if(route==='/'){
     await page.getByRole('heading',{name:msg('Channel health'),exact:true}).waitFor();
     const order=await page.locator('.main-content').evaluate(e=>[...e.querySelectorAll('.metrics-grid,h2')].map(node=>node.matches('.metrics-grid')?'metrics':node.textContent));
@@ -166,7 +216,8 @@ try{
    if(route==='/ledger'){
     await page.getByRole('button',{name:msg('View details'),exact:true}).first().waitFor();
     assert.equal(await page.locator('main textarea, main input[type="number"]').count(),0,'ledger adjustments must be in dialogs');
-    await page.locator('.finance-metrics').getByText('0.8 CNY',{exact:true}).waitFor();await page.locator('.finance-metrics').getByText('0.27 USD',{exact:true}).waitFor();await page.locator('.finance-metrics').getByText('1.6 Credits',{exact:true}).waitFor();
+    await page.locator('.finance-metrics').getByText('0.8 CNY',{exact:true}).waitFor();await page.locator('.finance-metrics').getByText('0.27 USD',{exact:true}).waitFor();await page.locator('.finance-metrics').getByText('2 Credits',{exact:true}).waitFor();
+    assert.equal(await page.locator('main .page-description').count(),0);
     await page.getByRole('button',{name:msg('View details'),exact:true}).first().click();let dialog=page.getByRole('dialog');await dialog.getByRole('heading',{name:msg('Ledger entry details'),exact:true}).waitFor();assert.equal(await dialog.locator('pre').count(),0);await page.keyboard.press('Escape');await dialog.waitFor({state:'detached'});
     if(role==='super_admin'){
      await page.locator('main tbody tr').filter({hasText:'demo-model'}).getByRole('button',{name:msg('Adjust entry'),exact:true}).click();dialog=page.getByRole('dialog');await dialog.getByLabel(msg('Adjustment Credits (may be negative)'),{exact:true}).fill('-0.123456');await dialog.getByLabel(msg('Adjustment reason'),{exact:true}).fill('Correct demonstration charge');await dialog.getByRole('button',{name:msg('Preview changes'),exact:true}).click();await dialog.getByRole('status').waitFor();assert.equal(writes.at(-1).body.charged_microcredits,'-123456');assert.equal(writes.at(-1).body.adjusts_entry_id,101);assert.equal(writes.at(-1).body.budget_owner_id,'vo_demo');await dialog.getByLabel(msg('Adjustment Credits (may be negative)'),{exact:true}).fill('-0.2');assert.equal(await dialog.getByRole('button',{name:msg('Apply adjustment'),exact:true}).isDisabled(),true);await dialog.getByRole('button',{name:msg('Preview changes'),exact:true}).click();await dialog.getByRole('status').waitFor();await page.screenshot({path:path.join(output,`${locale}-ledger-adjustment-dialog.png`),fullPage:true});await dialog.getByRole('button',{name:msg('Apply adjustment'),exact:true}).click();await dialog.waitFor({state:'detached'});assert.equal(writes.at(-1).body.dry_run,false);
@@ -178,6 +229,7 @@ try{
    }
    if(route==='/pricing'){
     await page.getByRole('button',{name:'demo-model',exact:true}).waitFor();assert.equal(await page.locator('main tbody tr').count(),4);assert.equal(await page.locator('main pre, main textarea').count(),0);
+    assert.equal(await page.locator('main .page-description').count(),0);
     await page.getByLabel(msg('Billing mode'),{exact:true}).selectOption('characters');assert.equal(await page.locator('main tbody tr').count(),1);await page.getByLabel(msg('Billing mode'),{exact:true}).selectOption('');
     const tokenRow=page.locator('main tbody tr').filter({has:page.getByRole('button',{name:'demo-model',exact:true})});
     await tokenRow.getByRole('button',{name:msg('Edit price'),exact:true}).click();let dialog=page.getByRole('dialog');await dialog.getByLabel(msg('Input price / 1M tokens')+' · Credits',{exact:true}).fill('2.123456');assert.equal(await dialog.getByLabel(msg('Input token threshold')+' · 1',{exact:true}).inputValue(),'200000');await page.screenshot({path:path.join(output,`${locale}-model-price-dialog.png`),fullPage:true});await dialog.getByRole('button',{name:msg('Save price'),exact:true}).click();await dialog.waitFor({state:'detached'});assert.equal(writes.at(-1).body.input_microcredits_per_1m_tokens,'2123456');assert.equal(writes.at(-1).body.billing.token_tiers[0].above_input_tokens,200000);assert.equal(writes.at(-1).body.billing.cache_write_microcredits_per_1m_tokens,'3125000');
@@ -201,7 +253,11 @@ try{
    if(route==='/models'){
     assert.equal(await page.getByRole('button',{name:msg('Add model'),exact:true}).count(),0);
     await page.goto(address+'/models?q=demo');
-    await page.getByRole('link',{name:msg('View routes for {model}',{model:model.display_name}),exact:true}).press('Enter');
+    const configure=page.getByRole('link',{name:msg('Configure routing for {model}',{model:model.display_name}),exact:true});
+    await configure.waitFor();
+    assert.equal(await configure.innerText(),msg('Configure'));
+    assert.equal(await page.getByRole('columnheader',{name:msg('Endpoint'),exact:true}).count(),0);
+    await configure.press('Enter');
     await page.waitForURL('**'+modelRoute);await page.getByRole('heading',{name:msg('Candidate channels')}).waitFor();
     await page.getByRole('link',{name:msg('Back to models'),exact:true}).click();await page.waitForURL('**/models?q=demo');
    }
@@ -219,12 +275,34 @@ try{
      await nav.evaluate(e=>e.scrollTop=e.scrollHeight);const navEnd=await nav.evaluate(e=>e.scrollTop);await page.mouse.wheel(0,400);await page.waitForTimeout(100);assert.equal(await content.evaluate(e=>e.scrollTop),120);
      await content.hover({position:{x:4,y:20}});await page.mouse.wheel(0,300);await page.waitForFunction(()=>document.querySelector('.main-content').scrollTop>120);assert.equal(await nav.evaluate(e=>e.scrollTop),navEnd);assert.equal(await page.evaluate(()=>window.scrollY),0);
      assert.equal(await page.locator('.topbar').evaluate(e=>e.getBoundingClientRect().top),0);
+     await nav.evaluate(e=>e.scrollTop=0);
+     await page.waitForFunction(()=>document.querySelector('#main-navigation').hasAttribute('data-scroll-active'));
+     const activeScrollbar=await nav.evaluate(e=>({
+      width:getComputedStyle(e,'::-webkit-scrollbar').width,
+      color:getComputedStyle(e,'::-webkit-scrollbar-thumb').backgroundColor,
+      contentWidth:e.clientWidth,
+     }));
+     assert.equal(activeScrollbar.width,'4px');
+     assert.notEqual(activeScrollbar.color,'rgba(0, 0, 0, 0)');
+     await page.waitForTimeout(2600);
+     assert.equal(await nav.getAttribute('data-scroll-active'),'');
+     await page.waitForFunction(()=>!document.querySelector('#main-navigation').hasAttribute('data-scroll-active'));
+     assert.equal(await nav.evaluate(e=>getComputedStyle(e,'::-webkit-scrollbar-thumb').backgroundColor),'rgba(0, 0, 0, 0)');
+     assert.equal(await nav.evaluate(e=>e.clientWidth),activeScrollbar.contentWidth);
      for(const theme of ['light','dark']){await page.evaluate(theme=>document.documentElement.dataset.theme=theme,theme);await page.screenshot({path:path.join(output,`scroll-${theme}.png`)});}
      await page.setViewportSize({width:1440,height:1000});
     }
 await page.getByRole('link',{name:msg('Routing'),exact:true}).click();await page.waitForURL('**'+modelRoute);await page.getByRole('heading',{name:msg('Candidate channels')}).waitFor();}
    if(route==='/providers'){
     await page.getByRole('heading',{name:'demo',exact:true}).waitFor();
+    await page.getByRole('cell',{name:'3 Credits',exact:true}).waitFor();
+    await page.locator('.provider-metrics').getByText('3 Credits',{exact:true}).waitFor();
+    assert.equal(await page.locator('.provider-usage-groups + tr').count(),1);
+    await page.getByRole('button',{name:msg('Hit tokens'),exact:true}).waitFor();
+    await page.getByRole('button',{name:msg('Miss tokens'),exact:true}).waitFor();
+    assert.ok((await page.locator('th.provider-duration-col').boundingBox()).width<=110);
+    const track=await page.getByRole('switch').locator('.provider-account-track').boundingBox();
+    assert.deepEqual([track.width,track.height],[34,20]);
     assert.equal(await page.locator('.channel-navigation').count(),0);
     await page.screenshot({path:path.join(output,`${locale}-${role}-channel-status.png`),fullPage:true});
     await page.getByRole('link',{name:msg('View configuration for {channel}',{channel:'demo'}),exact:true}).click();

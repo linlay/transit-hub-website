@@ -130,3 +130,16 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
 // Pointer focus stays subtle; keyboard navigation always retains a visible ring.
 document.addEventListener("keydown", event => { if (event.key === "Tab") document.documentElement.dataset.inputMode = "keyboard"; }, true);
 document.addEventListener("pointerdown", () => { document.documentElement.dataset.inputMode = "pointer"; }, true);
+
+const scrollbarTimers = new WeakMap<Element, number>();
+document.addEventListener("scroll", event => {
+  const scroller = event.target === document ? document.scrollingElement : event.target;
+  if (!(scroller instanceof Element)) return;
+  const previousTimer = scrollbarTimers.get(scroller);
+  if (previousTimer !== undefined) window.clearTimeout(previousTimer);
+  scroller.setAttribute("data-scroll-active", "");
+  scrollbarTimers.set(scroller, window.setTimeout(() => {
+    scroller.removeAttribute("data-scroll-active");
+    scrollbarTimers.delete(scroller);
+  }, 3_000));
+}, { capture: true, passive: true });

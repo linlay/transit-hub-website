@@ -1,6 +1,7 @@
 import { Select } from "../components/ThemedControls";
 import { useListFilters, useDebouncedValue } from "../lib/useListFilters";
 import { useListScroll } from "../lib/useListScroll";
+import { useKeySelection } from "../lib/useKeySelection";
 import { useConfirm } from "../components/ConfirmProvider";
 import { QueryFeedback } from "../components/QueryFeedback";
 import { IconButton } from "../components/IconButton";
@@ -54,8 +55,6 @@ export function APIKeys() {
   const [createdKey, setCreatedKey] = useState("");
   const [createModelError, setCreateModelError] = useState("");
   const [copyMessage, setCopyMessage] = useState("");
-  const [selecting, setSelecting] = useState(false);
-  const [selectedKeys, setSelectedKeys] = useState<Map<string, APIKey>>(() => new Map());
   const sort = readTableSort(params, keySorts, "asc");
   const debouncedSearch = useDebouncedValue(search);
   const debouncedIssuer = useDebouncedValue(issuerJTI);
@@ -66,6 +65,8 @@ export function APIKeys() {
     queryFn: () => api.apiKeys(query),
     refetchInterval: PAGE_REFETCH_INTERVAL_MS,
   });
+  const visibleKeys = keys.data?.items ?? [];
+  const { selecting, selectedKeys, allVisibleSelected, clearSelection, toggleSelectionMode, toggleSelection, toggleAllVisible } = useKeySelection(visibleKeys);
   useListScroll(Boolean(keys.data));
   const providers = useQuery({
     queryKey: ["providers"],
@@ -85,20 +86,18 @@ export function APIKeys() {
   const remove = useMutation({
     mutationFn: (id: string) => api.batchAPIKeys({ action: "delete", ids: [id] }),
     onSuccess: () => {
-      setSelectedKeys(new Map());
+      clearSelection();
       queryClient.invalidateQueries({ queryKey: ["api-keys"] });
     },
   });
   const batch = useMutation({
     mutationFn: api.batchAPIKeys,
     onSuccess: () => {
-      setSelectedKeys(new Map());
+      clearSelection();
       queryClient.invalidateQueries({ queryKey: ["api-keys"] });
     },
   });
-  const visibleKeys = keys.data?.items ?? [];
   const selectedCount = selectedKeys.size;
-  const allVisibleSelected = visibleKeys.length > 0 && visibleKeys.every((key) => selectedKeys.has(key.id));
   const isRefreshing = keys.isFetching || providers.isFetching;
 
   function toggleSort(key: typeof keySorts[number], firstDirection: "asc" | "desc") {
@@ -143,30 +142,6 @@ export function APIKeys() {
     } catch (error) { setCreateModelError(error instanceof Error ? error.message : String(error)); }
   }
 
-  function toggleSelection(key: APIKey) {
-    setSelectedKeys((current) => {
-      const next = new Map(current);
-      if (next.has(key.id)) {
-        next.delete(key.id);
-      } else {
-        next.set(key.id, key);
-      }
-      return next;
-    });
-  }
-
-  function toggleAllVisible() {
-    setSelectedKeys((current) => {
-      const next = new Map(current);
-      if (allVisibleSelected) {
-        visibleKeys.forEach((key) => next.delete(key.id));
-      } else {
-        visibleKeys.forEach((key) => next.set(key.id, key));
-      }
-      return next;
-    });
-  }
-
   function batchSelected(action: "delete" | "inactive") {
     const ids = Array.from(selectedKeys.keys());
     if (ids.length === 0) return;
@@ -185,17 +160,17 @@ export function APIKeys() {
 
   usePageActions(
     <>
-      <BatchKeyPolicyAction key="batch-policy" initialSource="authorization" initialTargets={[...selectedKeys.values()]} />
       <RefreshButton isRefreshing={isRefreshing} onClick={() => Promise.all([keys.refetch(), providers.refetch()])} />
       <IconButton label={t("Create key")} className="primary" onClick={() => openCreateDialog()} type="button"><Plus size={16} /></IconButton>
     </>,
-    [isRefreshing, keys.refetch, providers.refetch, selectedKeys, t],
+    [isRefreshing, keys.refetch, providers.refetch, t],
   );
 
   return (
     <section className="page list-page api-keys-page">
       <section className="panel credential-panel">
-        <div className="toolbar filters api-key-filters">
+        <div className="toolbar filters key-list-filters">
+          <IconButton label={t(selecting ? "Cancel selection" : "Select keys")} aria-pressed={selecting} onClick={toggleSelectionMode}><ListChecks size={16} /></IconButton>
           <label className="search">
             <Search size={16} />
             <input type="search" value={search} onChange={(event) => setFilters({ search: event.target.value, offset: null })} placeholder={t("Search keys")} />
@@ -222,15 +197,12 @@ export function APIKeys() {
           </Select>
           <input aria-label={t("Issuer Name")} value={issuerJTI} onChange={(event) => setFilters({ issuer_jti: event.target.value, offset: null })} placeholder={t("Issuer Name")} />
           </ResponsiveFilters>
-          <IconButton label={selecting ? t("Cancel selection") : t("Select keys")} aria-pressed={selecting} className="icon-text" onClick={() => {
-              setSelecting((value) => !value);
-              setSelectedKeys(new Map());
-            }} type="button"><ListChecks size={16} /></IconButton>
           <IconButton label={t("Delete by Issuer JTI")} className="icon-text danger" disabled={!issuerJTI.trim() || batch.isPending} onClick={deleteByIssuerJTI} type="button"><Trash2 size={16} /></IconButton>
         </div>
         {selecting ? (
           <div className="bulk-bar">
             <span>{t("Selected {count}", { count: selectedCount })}</span>
+            <BatchKeyPolicyAction selectedKeys={selectedKeys} />
             <IconButton label={t("Inactive selected")} className="icon-text" disabled={selectedCount === 0 || batch.isPending} onClick={() => batchSelected("inactive")} type="button"><Ban size={16} /></IconButton>
             <IconButton label={t("Delete selected")} className="icon-text danger" disabled={selectedCount === 0 || batch.isPending} onClick={() => batchSelected("delete")} type="button"><Trash2 size={16} /></IconButton>
           </div>

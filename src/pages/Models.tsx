@@ -126,7 +126,7 @@ export function Models() {
                   <th>{t("Provider")}</th>
                   <th>{t("Upstream model")}</th>
                   <th>{t("Effective pool")}</th>
-                  <th className="model-endpoint-cell">{t("Endpoint")}</th>
+                  <th>{t("Routing")}</th>
                   <th className="status-cell">{t("Status")}</th>
                   <th className="actions-cell">{t("Actions")}</th>
                   <th aria-label={t("View details")} />
@@ -161,10 +161,11 @@ export function Models() {
                         ? <span className="pill danger-pill" title={t("Override pool {pool} is unavailable", { pool: model.override_pool })}>{t("Invalid override")}</span>
                         : model.effective_pool || t("Unavailable")}
                     </td>
-                    <td className="mono model-endpoint-cell"><span className="model-endpoint-path" title={model.gateway_path || t("Unsupported")}>{model.gateway_path || t("Unsupported")}</span></td>
+                    <td>
+                      <Link className="model-route-link" to={`/models/${encodeURIComponent(model.protocol)}/${encodeURIComponent(model.public_model)}/routing`} state={{ from: `${location.pathname}${location.search}` }} aria-label={t("Configure routing for {model}", { model: model.display_name })} onClick={event => event.stopPropagation()}>{t("Configure")}</Link>
+                    </td>
                     <td><StatusPill active={model.enabled !== false} label={model.enabled === false ? "Disabled" : "Enabled"} /></td>
                     <td><div className="table-actions" onClick={event => event.stopPropagation()}>
-                      <Link className="model-route-link" to={`/models/${encodeURIComponent(model.protocol)}/${encodeURIComponent(model.public_model)}/routing`} state={{ from: `${location.pathname}${location.search}` }} aria-label={t("View routes for {model}", { model: model.display_name })}>{t("Routing")}</Link>
                       <ModelStatusControl model={model} compact />
                     </div></td>
                     <td><ArrowRight aria-hidden size={16} /></td>

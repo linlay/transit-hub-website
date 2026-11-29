@@ -60,7 +60,9 @@ export function ProviderAccountStatusControl({ provider, pool, account, enabled,
           disabled={update.isPending}
           onClick={() => update.mutate()}
         >
-          <span>{update.isPending ? <Loader2 size={11} className="spin" aria-hidden /> : null}</span>
+          <span className="provider-account-track">
+            <span className="provider-account-thumb">{update.isPending ? <Loader2 size={11} className="spin" aria-hidden /> : null}</span>
+          </span>
         </button>
       </div>
       {detail ? <small id={descriptionId} className="provider-account-status-detail">{detail}</small> : null}

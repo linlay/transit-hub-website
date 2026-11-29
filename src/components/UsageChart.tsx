@@ -29,7 +29,15 @@ export function UsageChart({ items, metric = "average_requests", animate = true 
           <CartesianGrid strokeDasharray="3 3" vertical={false} />
           <XAxis dataKey="bucket" tickLine={false} axisLine={false} />
           <YAxis yAxisId="keys" allowDecimals={false} tickFormatter={compactNumber} tickLine={false} axisLine={false} />
-          <YAxis yAxisId="activity" orientation="right" allowDecimals={!showCredits} tickFormatter={compactNumber} tickLine={false} axisLine={false} />
+          <YAxis
+            yAxisId="activity"
+            orientation="right"
+            allowDecimals={!showCredits}
+            tickFormatter={showCredits ? integer : compactNumber}
+            width={showCredits ? 104 : undefined}
+            tickLine={false}
+            axisLine={false}
+          />
           <Tooltip
             formatter={(value: number, name: string, item) => [
               item.dataKey === "average_requests_per_key" ? decimal(value) : integer(Math.round(value)),

@@ -73,8 +73,8 @@ export function creditAmount(value: number, maximumFractionDigits?: number) {
  const grouped = new Intl.NumberFormat(currentLocale).format(BigInt(negative ? whole.slice(1) : whole));
  return `${negative ? "-" : ""}${grouped}${fraction ? "." + fraction : ""}`;
 }
-export function formatCredits(value: number) {
- return `${creditAmount(value || 0)} Credits`;
+export function formatCredits(value: number, maximumFractionDigits?: number) {
+ return `${creditAmount(value || 0, maximumFractionDigits)} Credits`;
 }
 // Parse decimal form inputs without binary floating point monetary arithmetic.
 export function decimalToMicro(value: FormDataEntryValue | string | null, scale = 1_000_000) {

@@ -4,8 +4,7 @@ import { SlidersHorizontal } from "lucide-react";
 import { api, APIError } from "../lib/api";
 import { creditAmount, decimalToMicro, integer } from "../lib/format";
 import { useI18n } from "../lib/i18n";
-import { useDebouncedValue } from "../lib/useListFilters";
-import type { BatchKeyPolicyInput, BatchKeyPolicyResult, BatchKeyTarget, BatchRateLimit } from "../lib/types";
+import type { APIKey, BatchKeyPolicyInput, BatchKeyPolicyResult, BatchRateLimit } from "../lib/types";
 import { IconButton } from "./IconButton";
 import { ModalDialog } from "./ModalDialog";
 import { ModelWhitelistInput, publicModelsFromProviders } from "./ModelWhitelistInput";
@@ -19,85 +18,44 @@ const METRICS = [
   { key: "token_quota", label: "Tokens" },
 ] as const;
 
-type TargetType = "employee" | "authorization";
-type ActionProps = { initialSource: TargetType; initialTargets?: BatchKeyTarget[] };
+type KeyTargets = ReadonlyMap<string, APIKey>;
 
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const shortIdentifier = (value: string) => value.length > 20 ? value.slice(0, 10) + "…" + value.slice(-5) : value;
 
-function targetLabel(key: BatchKeyTarget, t: ReturnType<typeof useI18n>["t"]) {
+function targetLabel(key: Pick<APIKey, "id" | "name" | "source" | "issuer_name" | "employee_identity"> & { key_prefix?: string }, t: ReturnType<typeof useI18n>["t"]) {
   const name = key.name.trim();
   const issuer = key.issuer_name?.trim();
-  const named = name && name !== key.id && name !== key.key_prefix && name !== key.employee_subject && !uuid.test(name);
+  const subject = key.employee_identity?.subject;
+  const named = name && name !== key.id && name !== key.key_prefix && name !== subject && !uuid.test(name);
   const fallback = { employee: "Employee key", access_token: "User-device binding", jwt: "JWT-issued key", admin: "API key" };
   const label = named ? name : issuer && !uuid.test(issuer) ? issuer : t(fallback[key.source]);
-  const identifier = key.employee_subject || key.key_prefix || (!named && name) || key.id;
+  const identifier = subject || key.key_prefix || (!named && name) || key.id;
   const detail = [issuer && !uuid.test(issuer) && issuer !== label ? issuer : "", shortIdentifier(identifier)].filter(Boolean).join(" · ");
   return { label, detail, identifier };
 }
 
-function TargetCheckbox({ target, checked, disabled, onChange }: {
-  target: BatchKeyTarget;
-  checked: boolean;
-  disabled?: boolean;
-  onChange: (checked: boolean) => void;
-}) {
+export function BatchKeyPolicyAction({ selectedKeys }: { selectedKeys: KeyTargets }) {
   const { t } = useI18n();
-  const { label, detail, identifier } = targetLabel(target, t);
-  return <label className="batch-policy-target">
-    <input type="checkbox" checked={checked} disabled={disabled} onChange={(event) => onChange(event.target.checked)} />
-    <span className="batch-policy-target-text">
-      <strong>{label}</strong>
-      <small title={identifier}>{detail}</small>
-    </span>
-  </label>;
-}
-
-export function BatchKeyPolicyAction({ initialSource, initialTargets = [] }: ActionProps) {
-  const { t } = useI18n();
-  const [open, setOpen] = useState(false);
+  const [targets, setTargets] = useState<KeyTargets | null>(null);
   return <>
-    <IconButton label={t("Batch settings")} onClick={() => setOpen(true)}>
+    <IconButton label={t("Batch settings")} disabled={!selectedKeys.size} onClick={() => setTargets(selectedKeys)}>
       <SlidersHorizontal size={16} />
     </IconButton>
-    {open ? <BatchKeyPolicyDialog initialSource={initialSource} initialTargets={initialTargets} onClose={() => setOpen(false)} /> : null}
+    {targets ? <BatchKeyPolicyDialog targets={targets} onClose={() => setTargets(null)} /> : null}
   </>;
 }
 
-function BatchKeyPolicyDialog({ initialSource, initialTargets = [], onClose }: ActionProps & { onClose: () => void }) {
+function BatchKeyPolicyDialog({ targets, onClose }: { targets: KeyTargets; onClose: () => void }) {
   const { t } = useI18n();
   const queryClient = useQueryClient();
-  const [targets, setTargets] = useState(() => new Map(initialTargets.map((key) => [key.id, key])));
-  const [source, setSource] = useState(initialSource);
-  const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("all");
   const [operation, setOperation] = useState<"models" | "rate_limits">("models");
   const [selectedModelCount, setSelectedModelCount] = useState(0);
   const [enabledLimits, setEnabledLimits] = useState<Set<string>>(() => new Set());
   const [preview, setPreview] = useState<{ input: BatchKeyPolicyInput; result: BatchKeyPolicyResult }>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const debouncedSearch = useDebouncedValue(search.trim());
-  const keys = useQuery({
-    queryKey: ["batch-policy-targets", source, status, debouncedSearch],
-    queryFn: () => api.batchKeyTargets({ type: source, status, search: debouncedSearch }),
-    enabled: !preview,
-  });
   const providers = useQuery({ queryKey: ["providers"], queryFn: api.providers, enabled: operation === "models" && !preview });
-  const employeeCount = [...targets.values()].filter((key) => key.source === "employee").length;
-  const pendingSearch = search.trim() !== debouncedSearch || keys.isFetching || !!keys.error;
-
-  function changeSelection(list: BatchKeyTarget[], mode: "select" | "remove" | "invert") {
-    setTargets((current) => {
-      const next = new Map(current);
-      for (const key of list) {
-        if (mode === "remove" || (mode === "invert" && next.has(key.id))) next.delete(key.id);
-        else next.set(key.id, key);
-      }
-      return next;
-    });
-    setError("");
-  }
 
   function changeOperation(value: typeof operation) {
     if (value === operation) return;
@@ -114,7 +72,7 @@ function BatchKeyPolicyDialog({ initialSource, initialTargets = [], onClose }: A
       const result = await api.batchKeyPolicy(input);
       setPreview({ input, result });
       if (result.applied) {
-        for (const key of ["employee-keys", "api-keys", "api-key", "api-key-usage", "batch-policy-targets"]) {
+        for (const key of ["employee-keys", "api-keys", "api-key", "api-key-usage"]) {
           void queryClient.invalidateQueries({ queryKey: [key] });
         }
       }
@@ -171,41 +129,17 @@ function BatchKeyPolicyDialog({ initialSource, initialTargets = [], onClose }: A
     }
   }
 
-  const records = keys.data?.items ?? [];
-  const matchingSelectedCount = records.filter((key) => targets.has(key.id)).length;
   return <ModalDialog title="Batch settings" onClose={onClose} busy={busy}>
     <form className="dialog-form batch-key-policy" onSubmit={requestPreview} hidden={!!preview}>
-      <fieldset disabled={busy} className="batch-policy-section">
-        <legend>{t("Select records")}</legend>
-        <div className="batch-policy-toolbar">
-          <Select aria-label={t("Key type")} value={source} onChange={(event) => setSource(event.target.value === "employee" ? "employee" : "authorization")}>
-            <option value="employee">{t("Authentication keys")}</option>
-            <option value="authorization">{t("Authorization keys")}</option>
-          </Select>
-          <Select aria-label={t("Status")} value={status} onChange={(event) => setStatus(event.target.value)}>
-            <option value="all">{t("All statuses")}</option>
-            <option value="active">{t("Active")}</option>
-            <option value="disabled">{t("Disabled")}</option>
-          </Select>
-          <input type="search" aria-label={t("Search names or identifiers")} placeholder={t("Search names or identifiers")} value={search} onChange={(event) => setSearch(event.target.value)} />
-        </div>
-        <QueryFeedback query={keys} />
-        <div className="batch-policy-toolbar">
-          <button type="button" disabled={pendingSearch || matchingSelectedCount === records.length} onClick={() => changeSelection(records, "select")}>{t("Select all")}</button>
-          <button type="button" disabled={pendingSearch || !records.length} onClick={() => changeSelection(records, "invert")}>{t("Invert selection")}</button>
-          {keys.data ? <span aria-live="polite" className="muted-cell">{t("{count} selected in {total} matches", { count: matchingSelectedCount, total: records.length })}</span> : null}
-        </div>
-        {records.length ? <div className="batch-policy-targets" role="group" aria-label={t("Matching records")}>
-          {records.map((key) => <TargetCheckbox key={key.id} target={key} checked={targets.has(key.id)} disabled={pendingSearch} onChange={(checked) => changeSelection([key], checked ? "select" : "remove")} />)}
-        </div> : null}
-        {!pendingSearch && keys.isSuccess && !records.length ? <span className="muted-cell">{t("No matching options")}</span> : null}
-        {targets.size > 0 ? <details>
-          <summary>{t("Selected {count}", { count: targets.size })} · {t("Authentication keys")} {employeeCount} · {t("Authorization keys")} {targets.size - employeeCount}</summary>
-          <div className="batch-policy-targets">
-            {[...targets.values()].map((key) => <TargetCheckbox key={key.id} target={key} checked onChange={() => changeSelection([key], "remove")} />)}
-          </div>
-        </details> : null}
-      </fieldset>
+      <details>
+        <summary>{t("Selected {count}", { count: targets.size })}</summary>
+        <ul className="batch-policy-targets">
+          {[...targets.values()].map(key => {
+            const { label, detail, identifier } = targetLabel(key, t);
+            return <li key={key.id} className="batch-policy-target"><strong>{label}</strong><small title={identifier}>{detail}</small></li>;
+          })}
+        </ul>
+      </details>
       <fieldset disabled={busy} className="batch-policy-section">
         <legend>{t("Setting to update")}</legend>
         <div className="batch-policy-toolbar">
@@ -260,7 +194,7 @@ function BatchKeyPolicyDialog({ initialSource, initialTargets = [], onClose }: A
   </ModalDialog>;
 }
 
-function BatchPolicyReview({ result, targets }: { result: BatchKeyPolicyResult; targets: Map<string, BatchKeyTarget> }) {
+function BatchPolicyReview({ result, targets }: { result: BatchKeyPolicyResult; targets: KeyTargets }) {
   const { t } = useI18n();
   const summary = useRef<HTMLHeadingElement>(null);
   useEffect(() => { summary.current?.focus(); }, [result]);
