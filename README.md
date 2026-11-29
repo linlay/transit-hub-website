@@ -70,24 +70,18 @@ TRANSIT_HUB_UPSTREAM=http://transit-hub:8080
 
 ## 容器部署
 
-website 和 server 使用固定 external network：`transit-hub-net`。服务器首次部署前创建网络：
+在本机从已提交的源码构建 Linux amd64 镜像并打包。本机需要访问 Dockerfile 中的基础镜像仓库。
 
 ```bash
-podman network create transit-hub-net
+rev=$(git rev-parse --short HEAD)
+git archive --format=tar HEAD | docker buildx build --platform linux/amd64 --provenance=false --load -t "transit-hub-website:$rev" -
+docker image save "transit-hub-website:$rev" | gzip > "transit-hub-website-$rev-linux-amd64.tar.gz"
 ```
 
-先启动后端：
+把归档上传到目标环境，在服务器用 `docker image load -i` 导入并更新该实例的 Compose override 中的镜像标签。先启动后端并检查健康状态。网站和后端使用同一个 external network，默认名称为 `transit-hub-net`。在网站的 `.env` 中设置 `TRANSIT_HUB_UPSTREAM`，指向同一环境的后端，然后在网站部署目录启动：
 
 ```bash
-cd /path/to/transit-hub-server
-podman compose up -d --build
-```
-
-再启动 website：
-
-```bash
-cd /path/to/transit-hub-website
-podman compose up -d --build
+docker compose up -d --no-deps --no-build --pull never transit-hub-website
 ```
 
 website 镜像名固定为 `transit-hub-website`，容器名固定为 `transit-hub-website`。
@@ -115,7 +109,7 @@ VITE_CURRENCY=CNY
 然后重启或重新部署容器：
 
 ```bash
-podman compose up -d
+docker compose up -d --no-deps --no-build --pull never transit-hub-website
 ```
 
 `.env` 不会被复制进镜像上下文；`compose.yml` 会把这些值作为运行时环境变量传给容器。容器启动时会生成 `runtime-config.js`、改写 HTML `<base>`，并生成 Nginx location。镜像打好后再修改 `.env` 不需要重新 build，但需要重启或重新部署容器让运行时配置重新生成。
