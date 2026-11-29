@@ -693,8 +693,8 @@ td small,
 }
 
 .provider-usage-groups th[scope="colgroup"] { text-align: center; border-inline-start: 1px solid var(--color-border-soft); }
-.provider-duration-col { width: 106px; padding-inline: 6px; }
-.provider-usage-table .provider-duration-col .sort-header { padding-inline: 4px; white-space: normal; line-height: 15px; }
+.provider-duration-col { width: 106px; padding-inline: 4px; }
+.provider-usage-table .provider-duration-col .sort-header { padding-inline: 2px; white-space: normal; font-size: inherit; line-height: 15px; }
 
 .api-keys-table-wrap {
   scrollbar-gutter: stable;
@@ -1506,9 +1506,9 @@ td small {
 .provider-account-track {
   display: flex;
   align-items: center;
-  width: 34px;
-  height: 20px;
-  padding: 2px;
+  width: 26px;
+  height: 14px;
+  padding: 1px;
   border: 1px solid var(--color-border-control);
   border-radius: 999px;
   background: var(--color-neutral-soft);
@@ -1517,15 +1517,15 @@ td small {
 .provider-account-thumb {
   display: grid;
   place-items: center;
-  width: 14px;
-  height: 14px;
+  width: 10px;
+  height: 10px;
   border-radius: 50%;
   background: #fff;
   color: var(--color-primary-strong);
   box-shadow: 0 1px 2px rgb(0 0 0 / 20%);
   transition: transform .15s ease;
 }
-.provider-account-switch[aria-checked="true"] .provider-account-thumb { transform: translateX(14px); }
+.provider-account-switch[aria-checked="true"] .provider-account-thumb { transform: translateX(12px); }
 .provider-account-switch:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 3px; }
 .provider-account-switch:disabled { opacity: .65; cursor: wait; }
 @media (prefers-reduced-motion: reduce) { .provider-account-thumb { transition: none; } }
@@ -2167,7 +2167,7 @@ td small {
 }
 
 /* Keep credential rows compact; long values stay inside their own columns. */
-.credential-table { table-layout: fixed; min-width: 680px; }
+.credential-table { --credential-actions-width: 36px; table-layout: fixed; min-width: 680px; }
 .credential-table th, .credential-table td { padding: 14px 10px; vertical-align: middle; }
 .credential-table td { height: 72px; }
 .credential-table td small { color: var(--color-text-muted); font-size: 12px; line-height: 18px; }
@@ -2179,7 +2179,7 @@ td small {
 .credential-table .credential-date-col { width: 10%; }
 .credential-table .credential-source-col { width: 14%; }
 .credential-table .credential-usage-col { width: 13%; }
-.credential-table .row-actions-cell { width: 36px; padding-left: 4px; padding-right: 4px; text-align: center; }
+.credential-table .row-actions-cell { width: var(--credential-actions-width); padding-left: 4px; padding-right: 4px; text-align: center; }
 .credential-table .select-cell { width: 36px; }
 .cell-ellipsis { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cell-model-link { display: block; margin-top: 3px; padding: 0; border: 0; background: transparent; color: var(--color-primary-strong); font-size: 12px; line-height: 18px; cursor: pointer; }
@@ -2224,20 +2224,42 @@ td small {
 
 /* Shared period lines keep all key usage dimensions aligned and compact. */
 .api-keys-page { max-width: none; }
-.credential-table.key-table { min-width: 1000px; }
+.credential-table.key-table {
+  --key-table-min-width: 1000px;
+  --key-status-width: 74px;
+  --key-period-width: 50px;
+  --key-date-width: 86px;
+  min-width: var(--key-table-min-width);
+}
 .key-table .key-models-col { width: 88px; }
 .key-table .credential-name-col { width: 124px; }
 .employee-keys-table .credential-name-col { width: 133px; }
-.key-table .credential-status-col { width: 74px; }
-.key-table .credential-source-col { width: 100px; }
-.key-table .key-period-col { width: 50px; }
-.key-table .key-spend-col { width: 80px; }
-.key-table .key-limit-col { width: 62px; }
-.key-table .credential-usage-col { width: 72px; }
-.key-table .key-reset-col { width: 72px; }
-.key-table .credential-date-col { width: 86px; }
-/* Give spare width to text columns so periods and timestamps keep their widths. */
-.api-keys-page .key-table :is(.credential-name-col, .credential-source-col, .key-models-col) { width: auto; }
+.key-table .credential-status-col { width: var(--key-status-width); }
+.key-table .key-period-col { width: var(--key-period-width); }
+.key-table .credential-date-col { width: var(--key-date-width); }
+
+.api-keys-page .credential-table-wrap { container-type: inline-size; }
+.api-keys-page .key-table {
+  --key-spend-width: 80px;
+  --key-limit-width: 62px;
+  --key-count-width: 72px;
+  --key-reset-width: 72px;
+  --key-fixed-width: calc(var(--key-status-width) + var(--key-period-width) + var(--key-date-width)
+    + var(--credential-actions-width) + var(--selection-column-width, 0px) + var(--key-spend-width)
+    + var(--key-limit-width) + 2 * var(--key-count-width) + var(--key-reset-width));
+  /* Name, source, and models previously split the space left by the fixed columns. */
+  --key-text-width: calc((max(var(--key-table-min-width), 100cqw) - var(--key-fixed-width)) / 3);
+  --key-recovered-width: calc(var(--key-text-width) * .5);
+}
+.api-keys-page .key-table .credential-name-col { width: auto; }
+.api-keys-page .key-table .credential-source-col { width: calc(var(--key-text-width) * .7); }
+.api-keys-page .key-table .key-models-col { width: calc(var(--key-text-width) * .8); }
+.api-keys-page .key-table .key-spend-col { width: calc(var(--key-spend-width) + var(--key-recovered-width) * .08); }
+.api-keys-page .key-table .key-limit-col { width: calc(var(--key-limit-width) + var(--key-recovered-width) * .08); }
+.api-keys-page .key-table .credential-usage-col { width: calc(var(--key-count-width) + var(--key-recovered-width) * .16); }
+.api-keys-page .key-table .key-token-col { width: calc(var(--key-count-width) + var(--key-recovered-width) * .6); }
+.api-keys-page .key-table .key-reset-col { width: calc(var(--key-reset-width) + var(--key-recovered-width) * .08); }
+.api-keys-page .key-table :is(.key-source-cell, .key-models-cell) { white-space: normal; overflow-wrap: anywhere; }
 .key-table .key-column-hint { display: block; font-size: 11px; font-weight: 400; color: var(--color-text-muted); margin-top: 3px; text-transform: none; }
 .key-usage-stack { display: grid; grid-auto-rows: 28px; font-variant-numeric: tabular-nums; font-size: 13px; }
 .key-usage-line { display: flex; align-items: center; white-space: nowrap; }
@@ -2682,8 +2704,9 @@ tbody tr:last-child td { border-bottom: 0; }
 .data-table-scroll thead th { position: sticky; top: 0; z-index: 3; background: var(--glass-fallback); }
 .pinned-table tr > :first-child:not([colspan]) { position: sticky; left: 0; z-index: 1; background: var(--glass-fallback); }
 .pinned-table tr > :last-child:not([colspan]) { position: sticky; right: 0; z-index: 1; background: var(--glass-fallback); }
-.pinned-table.has-selection tr > :nth-child(2):not([colspan]) { position: sticky; left: 40px; z-index: 1; background: var(--glass-fallback); }
-.pinned-table.has-selection .select-cell { width: 40px; min-width: 40px; }
+.pinned-table.has-selection { --selection-column-width: 40px; }
+.pinned-table.has-selection tr > :nth-child(2):not([colspan]) { position: sticky; left: var(--selection-column-width); z-index: 1; background: var(--glass-fallback); }
+.pinned-table.has-selection .select-cell { width: var(--selection-column-width); min-width: var(--selection-column-width); }
 .data-table-scroll .pinned-table thead tr > :first-child:not([colspan]),
 .data-table-scroll .pinned-table thead tr > :last-child:not([colspan]),
 .data-table-scroll .pinned-table.has-selection thead tr > :nth-child(2):not([colspan]) { z-index: 4; }
@@ -2769,7 +2792,7 @@ td.numeric .key-usage-line { justify-content: flex-end; }
   .traffic-filters select, .traffic-filters input:not([type="checkbox"]) { font-size: 16px; }
   input:not([type="checkbox"]):not([type="radio"]), select { min-height: 44px; }
   .row-actions-trigger { width: 44px; height: 44px; }
-  .credential-table .row-actions-cell { width: 52px; }
+  .credential-table { --credential-actions-width: 52px; }
   .model-picker-toggle.action-icon { width: 44px; height: 44px; }
 
   .metrics-grid, .traffic-page .metrics-grid,

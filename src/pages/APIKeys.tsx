@@ -226,7 +226,7 @@ export function APIKeys() {
                 <SortHeader className="key-spend-col numeric" sort={sort} sortKey="used_microcredits" onSort={toggleSort} title={t("Sort by cumulative usage")} hint={<span className="key-column-hint">Credits</span>}>{t("Spent")}</SortHeader>
                 <th className="key-limit-col numeric">{t("Limit")}<span className="key-column-hint">Credits</span></th>
                 <SortHeader className="credential-usage-col numeric" sort={sort} sortKey="used_requests" onSort={toggleSort} firstDirection="asc" title={t("Sort by cumulative usage")} hint={<span className="key-column-hint" title={t("Hover for usage and limit")}>{t("Used")}</span>}>{t("Requests")}</SortHeader>
-                <SortHeader className="credential-usage-col numeric" sort={sort} sortKey="used_tokens" onSort={toggleSort} firstDirection="asc" title={t("Sort by cumulative usage")} hint={<span className="key-column-hint" title={t("Hover for usage and limit")}>{t("Used")}</span>}>{t("Tokens")}</SortHeader>
+                <SortHeader className="credential-usage-col key-token-col numeric" sort={sort} sortKey="used_tokens" onSort={toggleSort} firstDirection="asc" title={t("Sort by cumulative usage")} hint={<span className="key-column-hint" title={t("Hover for usage and limit")}>{t("Used")}</span>}>{t("Tokens")}</SortHeader>
                 <th className="key-reset-col">{t("Reset")}</th>
                 <SortHeader className="credential-date-col" sort={sort} sortKey="last_used_at" onSort={toggleSort} firstDirection="asc">{t("Last used")}</SortHeader>
                 <th className="row-actions-cell" aria-label={t("Actions")} />
@@ -250,13 +250,13 @@ export function APIKeys() {
                     <StatusPill active={key.status === "active" && !key.forced_expired} label={key.status === "active" ? "Active" : "Disabled"} />
                     {key.status === "active" && !key.forced_expired && keyHasWindowLimit(key, now) ? <span className="key-window-limited">{t("Window limited")}</span> : null}
                   </td>
-                  <td>
+                  <td className="key-source-cell">
                     <span>{key.source === "admin" ? t("Admin") : key.source === "access_token" ? t("User-device binding") : "JWT"}</span>
                     {key.issuer_jti ? (
                       <small><Link className="cell-ellipsis" title={key.issuer_jti} to={`/grant-keys?tab=jwt-grants&search=${encodeURIComponent(key.issuer_jti)}`}>{key.issuer_name || key.issuer_jti}</Link></small>
                     ) : <small className="muted-cell">—</small>}
                   </td>
-                  <td><CredentialModels models={key.allowed_models} /></td>
+                  <td className="key-models-cell"><CredentialModels models={key.allowed_models} /></td>
                   <KeyUsageCells apiKey={key} now={now} />
                   <td><CredentialTime value={key.last_used_at} /></td>
                   <td className="row-actions-cell">

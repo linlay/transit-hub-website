@@ -272,6 +272,7 @@ export type ProviderUsage = {
   charged_microcredits: number;
   error_requests: number;
   average_latency_ms: number;
+  average_ttft_ms?: number | null;
 };
 
 export type ProviderAccountUsage = {

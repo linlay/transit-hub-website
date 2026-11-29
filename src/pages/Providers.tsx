@@ -13,14 +13,15 @@ import { RefreshButton } from "../components/RefreshButton";
 import { TelemetryUnavailable } from "../components/TelemetryUnavailable";
 import { ProviderAccountStatusControl } from "../components/ProviderAccountStatusControl";
 import { api, isTelemetryError } from "../lib/api";
-import { compactTokenCount, dateTime, integer, nullablePercent, formatCredits } from "../lib/format";
+import { compactTokenCount, creditAmount, dateTime, formatCredits, integer, MICRO_PER_CREDIT, nullablePercent } from "../lib/format";
 import { useI18n } from "../lib/i18n";
 import { PAGE_REFETCH_INTERVAL_MS } from "../lib/query";
 import { useProviderConnectivityTest, type ConnectivityTarget } from "../lib/useProviderConnectivityTest";
 import type { ProviderAccountUsage, ProviderQuotaAccount, ProviderUsage } from "../lib/types";
 
-type ProviderSortKey = "requests" | "total_tokens" | "cache_hit_tokens" | "cache_miss_tokens" | "error_requests" | "average_latency_ms" | "charged_microcredits";
+type ProviderSortKey = "requests" | "total_tokens" | "cache_hit_tokens" | "cache_miss_tokens" | "error_requests" | "average_ttft_ms" | "charged_microcredits";
 type AccountSortKey = "requests" | "total_tokens";
+const compactCost = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 0 });
 
 export function Providers({ onConfigure }: { onConfigure: () => void }) {
   const { t } = useI18n();
@@ -93,7 +94,7 @@ export function Providers({ onConfigure }: { onConfigure: () => void }) {
               <tr>
                 <SortHeader sort={sort} sortKey="requests" onSort={toggleSort} className="numeric">{t("Total")}</SortHeader>
                 <SortHeader sort={sort} sortKey="error_requests" onSort={toggleSort} className="numeric">{t("Errors")}</SortHeader>
-                <SortHeader sort={sort} sortKey="average_latency_ms" onSort={toggleSort} className="numeric provider-duration-col" title={t("Average time from request start to completion, including streaming and retries.")}>{t("Avg total duration")}</SortHeader>
+                <SortHeader sort={sort} sortKey="average_ttft_ms" onSort={toggleSort} className="numeric provider-duration-col" title={t("Average time from request start to the first visible streaming output. Only recorded samples are included.")}>{t("Avg first frame")}</SortHeader>
                 <th scope="col" className="numeric">{t("Input")}</th>
                 <th scope="col" className="numeric">{t("Output")}</th>
                 <SortHeader sort={sort} sortKey="total_tokens" onSort={toggleSort} firstDirection="asc" className="numeric">{t("Total")}</SortHeader>
@@ -109,14 +110,14 @@ export function Providers({ onConfigure }: { onConfigure: () => void }) {
                   <td>{item.provider}</td>
                   <td className="numeric">{integer(item.requests)}</td>
                   <td className="numeric">{integer(item.error_requests)}</td>
-                  <td className="numeric provider-duration-col">{integer(Math.round(item.average_latency_ms))} ms</td>
+                  <td className="numeric provider-duration-col">{item.average_ttft_ms == null ? "—" : `${integer(Math.round(item.average_ttft_ms))} ms`}</td>
                   <td className="numeric">{compactTokenCount(item.request_tokens)}</td>
                   <td className="numeric">{compactTokenCount(item.response_tokens)}</td>
                   <td className="numeric">{compactTokenCount(item.total_tokens)}</td>
                   <td className="numeric">{compactTokenCount(item.cache_hit_tokens)}</td>
                   <td className="numeric">{compactTokenCount(item.cache_miss_tokens)}</td>
                   <td className="numeric">{nullablePercent(item.cache_hit_rate)}</td>
-                  <td className="numeric">{formatCredits(item.charged_microcredits, 0)}</td>
+                  <td className="numeric" title={creditAmount(item.charged_microcredits, 0)}>{compactCost.format(item.charged_microcredits / MICRO_PER_CREDIT)}</td>
                 </tr>
               ))}
               {!usage.data?.items?.length ? (
@@ -213,12 +214,12 @@ export function Providers({ onConfigure }: { onConfigure: () => void }) {
                       <th className="status-cell">{t("Status")}</th>
                       {telemetryUnavailable ? <>
                         <th className="numeric">{t("Requests")}</th>
-                        <th>{t("Token usage")}</th>
+                        <th className="numeric">{t("Token usage")}</th>
                       </> : <>
                         <SortHeader sort={accountSort} sortKey="requests" onSort={key => toggleAccountSort(provider.name, key)} className="numeric">{t("Requests")}</SortHeader>
-                        <SortHeader sort={accountSort} sortKey="total_tokens" onSort={key => toggleAccountSort(provider.name, key)}>{t("Token usage")}</SortHeader>
+                        <SortHeader sort={accountSort} sortKey="total_tokens" onSort={key => toggleAccountSort(provider.name, key)} className="numeric">{t("Token usage")}</SortHeader>
                       </>}
-                      <th>{t("Weight")}</th>
+                      <th className="numeric">{t("Weight")}</th>
                       <th>{t("Circuit")}</th>
                       <th>{t("Test")}</th>
                     </tr>
@@ -229,9 +230,9 @@ export function Providers({ onConfigure }: { onConfigure: () => void }) {
                         <td>{pool}</td>
                         <td>{account.name}</td>
                         <td><ProviderAccountStatusControl provider={provider.name} pool={pool} account={account.name} enabled={account.enabled !== false} reason={account.disabled_reason} failureCount={account.failure_count} /></td>
-                        <td>{telemetryUnavailable ? t("Unavailable") : integer(accountUsage.requests)}</td>
-                        <td>{telemetryUnavailable ? t("Unavailable") : compactTokenCount(accountUsage.total_tokens)}</td>
-                        <td>{account.weight}</td>
+                        <td className="numeric">{telemetryUnavailable ? t("Unavailable") : integer(accountUsage.requests)}</td>
+                        <td className="numeric">{telemetryUnavailable ? t("Unavailable") : compactTokenCount(accountUsage.total_tokens)}</td>
+                        <td className="numeric">{account.weight}</td>
                         <td>{String(account.circuit.state ?? "closed")}</td>
                         <td>
                           <div className="table-actions">
@@ -349,13 +350,14 @@ function QuotaState({ state }: { state: ProviderQuotaAccount["state"] }) {
 
 function ProviderMetrics({ usage }: { usage: ProviderUsage }) {
   const { t } = useI18n();
+  const firstFrame = usage.average_ttft_ms;
 
   return (
     <div className="provider-metrics">
       <MetricCard label={t("Requests")} value={integer(usage.requests)} detail={t("{count} failed", { count: integer(usage.error_requests) })} />
       <MetricCard label={t("Token usage")} value={compactTokenCount(usage.total_tokens)} detail={t("{count} input", { count: compactTokenCount(usage.request_tokens) })} />
       <MetricCard label={t("Cache hit")} value={nullablePercent(usage.cache_hit_rate)} detail={t("{count} cache tokens", { count: compactTokenCount(usage.cache_total_tokens) })} />
-      <MetricCard label={t("Cost")} value={formatCredits(usage.charged_microcredits, 0)} detail={t("{count} ms avg", { count: integer(Math.round(usage.average_latency_ms)) })} />
+      <MetricCard label={t("Cost")} value={formatCredits(usage.charged_microcredits, 0)} detail={firstFrame == null ? undefined : t("First frame avg {count} ms", { count: integer(Math.round(firstFrame)) })} />
     </div>
   );
 }

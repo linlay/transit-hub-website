@@ -73,7 +73,10 @@ try{
    else if(p==='/admin/traffic/analytics')data={items:[trafficBucket],summary:trafficBucket,models:[],keys:[],options:{keys:[],models:[],providers:[]}};
    else if(p==='/admin/employee-auth')data={enabled:true,allowed_models:['*'],request_quota:0,token_quota:0,quota_microcredits:'0',rate_limits:[]};
    else if(p==='/admin/employee-keys')data={items:[employeeKey],total:1};
-   else if(p==='/admin/providers/usage')data={items:[{...trafficBucket,provider:'demo'}],account_items:[]};
+   else if(p==='/admin/providers/usage')data={items:[
+    {...trafficBucket,provider:'demo',average_ttft_ms:145.25,charged_microcredits:'211448000000'},
+    {...trafficBucket,provider:'no-first-frame',average_ttft_ms:null,charged_microcredits:'62904000000'},
+   ],account_items:[]};
    else if(p==='/admin/virtual-orgs')data={items:[org]};
    else if(p==='/admin/virtual-orgs/vo_demo')data=org;
    else if(p.endsWith('/members'))data={items:[{principal_id:'key_demo',name:'演示员工',source:'employee',weekly_cap_microcredits:null,five_hour_cap_microcredits:null}]};
@@ -155,10 +158,20 @@ try{
     const batchSettings=page.getByRole('button',{name:msg('Batch settings'),exact:true});
     assert.equal(await batchSettings.isDisabled(),true);
     await row.getByRole('checkbox').check();
-    for(const width of [1440,320]){
+    for(const width of [1440,1024,320]){
      await page.setViewportSize({width,height:1000});
      assert.equal((await table.locator('.key-period-col').boundingBox()).width,50);
      assert.equal((await table.locator('.credential-date-col').boundingBox()).width,86);
+     if(!isEmployee){
+      const widths=await table.evaluate(element=>{
+       const widthOf=selector=>element.querySelector(selector).getBoundingClientRect().width;
+       const usage=[...element.querySelectorAll('.key-spend-col, .key-limit-col, .credential-usage-col, .key-reset-col')];
+       return {name:widthOf('.credential-name-col'),source:widthOf('.credential-source-col'),models:widthOf('.key-models-col'),usage:usage.reduce((sum,cell)=>sum+cell.getBoundingClientRect().width,0)};
+      });
+      assert.ok(Math.abs(widths.source/widths.name-.7)<.02,JSON.stringify(widths));
+      assert.ok(Math.abs(widths.models/widths.name-.8)<.02,JSON.stringify(widths));
+      assert.ok(Math.abs(widths.usage-358-widths.name*.5)<2,JSON.stringify(widths));
+     }
     }
     await page.setViewportSize({width:1440,height:1000});
     await batchSettings.click();
@@ -295,14 +308,20 @@ try{
 await page.getByRole('link',{name:msg('Routing'),exact:true}).click();await page.waitForURL('**'+modelRoute);await page.getByRole('heading',{name:msg('Candidate channels')}).waitFor();}
    if(route==='/providers'){
     await page.getByRole('heading',{name:'demo',exact:true}).waitFor();
-    await page.getByRole('cell',{name:'3 Credits',exact:true}).waitFor();
-    await page.locator('.provider-metrics').getByText('3 Credits',{exact:true}).waitFor();
+    await page.getByRole('cell',{name:'211K',exact:true}).waitFor();
+    await page.getByRole('cell',{name:'63K',exact:true}).waitFor();
+    await page.locator('.provider-metrics').getByText('211,448 Credits',{exact:true}).waitFor();
+    await page.getByRole('button',{name:msg('Avg first frame'),exact:true}).waitFor();
+    await page.getByRole('cell',{name:'145 ms',exact:true}).waitFor();
+    assert.equal(await page.locator('.provider-usage-table tbody tr').filter({hasText:'no-first-frame'}).locator('.provider-duration-col').innerText(),'—');
     assert.equal(await page.locator('.provider-usage-groups + tr').count(),1);
     await page.getByRole('button',{name:msg('Hit tokens'),exact:true}).waitFor();
     await page.getByRole('button',{name:msg('Miss tokens'),exact:true}).waitFor();
     assert.ok((await page.locator('th.provider-duration-col').boundingBox()).width<=110);
     const track=await page.getByRole('switch').locator('.provider-account-track').boundingBox();
-    assert.deepEqual([track.width,track.height],[34,20]);
+    assert.deepEqual([track.width,track.height],[26,14]);
+    const pools=page.locator('.provider-grid table').filter({has:page.getByRole('switch')});
+    assert.deepEqual(await pools.locator('tbody td:nth-child(n+4):nth-child(-n+6)').evaluateAll(cells=>cells.map(cell=>getComputedStyle(cell).textAlign)),['right','right','right']);
     assert.equal(await page.locator('.channel-navigation').count(),0);
     await page.screenshot({path:path.join(output,`${locale}-${role}-channel-status.png`),fullPage:true});
     await page.getByRole('link',{name:msg('View configuration for {channel}',{channel:'demo'}),exact:true}).click();
