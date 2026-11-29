@@ -14,7 +14,7 @@ const items = Array.from({length:7},(_,i)=>({bucket:`09-${19+i}`,requests:1000+i
 const summary = items[6];
 const list = (items)=>({items,total:items.length});
 const fixtures = {
-'/admin/auth/me':{user}, '/admin/overview':{total_requests:18420,total_tokens:12345678,total_microcredits:927074000000,active_devices:24,error_requests:12,api_keys:{active:18,total:20,disabled:2,deleted:0},recent_traffic:items,risk_keys:[]},
+'/admin/auth/me':{user}, '/admin/dashboard':{total_requests:18420,total_tokens:12345678,total_microcredits:927074000000,active_devices:24,error_requests:12,api_keys:{active:18,total:20,disabled:2,deleted:0},recent_traffic:items,risk_keys:[]},
 '/admin/traffic':list(items), '/admin/traffic/analytics':{items,summary,models:[{id:'gpt-4.1',name:'GPT-4.1',...summary}],keys:[{id:'preview',name:key.name,...summary}],options:{keys:[{id:'preview',name:key.name}],models:[{id:'gpt-4.1',name:'GPT-4.1'}],providers:[{id:'OpenAI',name:'OpenAI'}]}},
 '/admin/models':list([model]), '/admin/models/detail':model, '/admin/api-keys':list([key]),'/admin/api-keys/preview':key,'/admin/api-keys/preview/usage':{key,summary,recent_traffic:items,active_devices:3,rate_limit_usage:[]}, '/admin/providers':providers, '/admin/providers/usage':{items:[{provider:'OpenAI',...summary}],account_items:[]}, '/admin/providers/quota':list([]), '/admin/users':list([user]),
 '/admin/jwt-grants':list([{jti:'preview',name:'Desktop team',description:'Development devices',status:'active',issue_quota:100,issued_count:12,issue_remaining:88,issue_unlimited:false,request_quota:10000,token_quota:10000000,quota_microcredits:100000000,allowed_models:['gpt-4.1'],rate_limits:[],created_at:date,updated_at:date}]),
@@ -39,14 +39,14 @@ async function go(path){await page.goto(baseURL + '/');await page.evaluate(path=
 await go('/');
 async function legendColors() { return page.locator('.chart').first().locator('.recharts-legend-item').evaluateAll(nodes=>Object.fromEntries(nodes.map(node=>[node.textContent,node.querySelector('svg path')?.getAttribute('fill')]))); }
 const colorsBefore = await legendColors();
-const trafficBefore = fixtures['/admin/traffic'];
-fixtures['/admin/traffic'] = list(items.map(item=>({...item,models:item.models.map((model,index)=>({...model,requests:index===0?1:2000}))})));
+const trafficBefore = fixtures['/admin/dashboard'].recent_traffic;
+fixtures['/admin/dashboard'].recent_traffic = items.map(item=>({...item,models:item.models.map((model,index)=>({...model,requests:index===0?1:2000}))}));
 await page.getByLabel('Time range',{exact:true}).selectOption('7d');
 await page.waitForTimeout(500);
 const colorsAfter = await legendColors();
 assert(colorsBefore['gpt-4.1']);assert.equal(colorsBefore['gpt-4.1'],colorsAfter['gpt-4.1']);
 assert.equal(colorsBefore['claude-sonnet'],colorsAfter['claude-sonnet']);
-fixtures['/admin/traffic']=trafficBefore;
+fixtures['/admin/dashboard'].recent_traffic=trafficBefore;
 // Dense list panels reach the viewport bottom, and every page shares compact outer spacing.
 for(const path of ['/api-keys','/jwt-grants','/models','/sessions','/users']){
  await go(path);
@@ -109,7 +109,7 @@ await page.getByRole('button',{name:'Delete',exact:true}).click();assert.equal(a
 // Empty vs error, dashboard does not display invented zeroes on failure.
 overrides['GET /admin/sessions']={status:500,body:{error:'Sessions unavailable'}};await go('/sessions');
 await page.getByRole('alert').waitFor();assert.equal(await page.getByText('No sessions match the current filters.',{exact:true}).count(),0);
-overrides['GET /admin/overview']={status:500,body:{error:'Overview unavailable'}};await go('/');
+overrides['GET /admin/dashboard']={status:500,body:{error:'Overview unavailable'}};await go('/');
 await page.getByRole('alert').waitFor();assert.equal(await page.locator('.metric').count(),0);
 // Partial detail/provider failures must not turn unavailable usage into zero metrics.
 overrides['GET /admin/api-keys/preview/usage']={status:500,body:{error:'Usage unavailable'}};

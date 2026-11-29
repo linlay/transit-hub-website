@@ -108,6 +108,8 @@ export const api = {
   logout: () => request<{ status: string }>("/admin/auth/logout", { method: "POST" }),
   overview: (query?: Record<string, string | number | boolean | undefined>) =>
     request<Overview>("/admin/overview", { query }),
+  dashboard: (query: { range: string; bucket: string }) =>
+    request<Overview>("/admin/dashboard", { query }),
   apiKeys: (query?: Record<string, string | number | boolean | undefined>) =>
     request<ListResponse<APIKey>>("/admin/api-keys", { query }),
   managedPeople: () => request<ListResponse<APIKey>>("/admin/managed-people"),

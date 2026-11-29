@@ -9,7 +9,7 @@ import { RefreshButton } from "../components/RefreshButton";
 import { TelemetryUnavailable } from "../components/TelemetryUnavailable";
 import { TrafficChart } from "../components/TrafficChart";
 import { UsageChart } from "../components/UsageChart";
-import { api, isTelemetryError } from "../lib/api";
+import { APIError, api, isTelemetryError } from "../lib/api";
 import { compactNumber, compactTokenCount, creditAmount, integer, percent, percentValue } from "../lib/format";
 import { useI18n } from "../lib/i18n";
 import { PAGE_REFETCH_INTERVAL_MS } from "../lib/query";
@@ -20,21 +20,16 @@ type DashboardRange = "all" | "today" | "7d" | "30d";
 export function Dashboard() {
   const { t } = useI18n();
   const [bucket, setBucket] = useState<TrafficBucketName>("day");
-  const [range, setRange] = useState<DashboardRange>("all");
+  const [range, setRange] = useState<DashboardRange>("today");
   const overview = useQuery({
-    queryKey: ["overview", range],
-    queryFn: () => api.overview(dashboardRangeQuery(range)),
-    refetchInterval: PAGE_REFETCH_INTERVAL_MS,
-  });
-  const traffic = useQuery({
-    queryKey: ["dashboard-traffic", bucket, range],
-    queryFn: () => api.traffic(dashboardTrafficQuery(bucket, range)),
+    queryKey: ["dashboard", range, bucket],
+    queryFn: () => loadDashboard(range, bucket),
     refetchInterval: PAGE_REFETCH_INTERVAL_MS,
   });
   const data = overview.data;
-  const trafficItems = traffic.data?.items ?? [];
-  const telemetryUnavailable = Boolean(data?.degraded_components?.includes("telemetry")) || isTelemetryError(traffic.error);
-  const isRefreshing = overview.isFetching || traffic.isFetching;
+  const trafficItems = data?.recent_traffic ?? [];
+  const telemetryUnavailable = Boolean(data?.degraded_components?.includes("telemetry"));
+  const isRefreshing = overview.isFetching;
 
   usePageActions(
     <>
@@ -44,9 +39,9 @@ export function Dashboard() {
         <option value="7d">{t("Last 7 days")}</option>
         <option value="30d">{t("Last 30 days")}</option>
       </Select>
-      <RefreshButton isRefreshing={isRefreshing} onClick={() => Promise.all([overview.refetch(), traffic.refetch()])} />
+      <RefreshButton isRefreshing={isRefreshing} onClick={() => overview.refetch()} />
     </>,
-    [range, isRefreshing, overview.refetch, traffic.refetch, t],
+    [range, isRefreshing, overview.refetch, t],
   );
 
   if (!data) return <section className="page"><section className="panel"><QueryFeedback query={overview} /></section></section>;
@@ -90,8 +85,7 @@ export function Dashboard() {
             </Select>
           </div>
         </div>
-        <QueryFeedback query={traffic} />
-        {traffic.data ? <TrafficChart items={trafficItems} /> : null}
+        <TrafficChart items={trafficItems} />
       </section> : null}
 
       {!telemetryUnavailable ? <section className="panel">
@@ -101,7 +95,7 @@ export function Dashboard() {
             <span>{t("Active API keys and total Credits by {bucket}", { bucket: t(bucket) })}</span>
           </div>
         </div>
-        {traffic.data ? <UsageChart items={trafficItems} metric="credits" /> : null}
+        <UsageChart items={trafficItems} metric="credits" />
       </section> : null}
 
       <ChannelHealth />
@@ -147,8 +141,25 @@ export function Dashboard() {
   );
 }
 
-function dashboardTrafficQuery(bucket: TrafficBucketName, range: DashboardRange) {
-  return { bucket, ...dashboardRangeQuery(range) };
+async function loadDashboard(range: DashboardRange, bucket: TrafficBucketName) {
+  try {
+    return await api.dashboard({ range, bucket });
+  } catch (error) {
+    if (!(error instanceof APIError) || error.status !== 404) throw error;
+  }
+  const dates = dashboardRangeQuery(range);
+  const [overview, traffic] = await Promise.all([
+    api.overview(dates),
+    api.traffic({ bucket, ...dates }).catch((error) => {
+      if (!isTelemetryError(error)) throw error;
+      return null;
+    }),
+  ]);
+  return {
+    ...overview,
+    recent_traffic: traffic?.items ?? [],
+    degraded_components: traffic ? overview.degraded_components : [...(overview.degraded_components ?? []), "telemetry"],
+  };
 }
 
 function dashboardRangeQuery(range: DashboardRange) {

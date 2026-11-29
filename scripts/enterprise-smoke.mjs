@@ -67,7 +67,7 @@ try{
    if(request.method()==='GET')reads.push({p,query:Object.fromEntries(url.searchParams)});
    let data={items:[]};
    if(p==='/admin/auth/me')data={user:{id:'usr_demo',username:'reviewer',role,status:'active'},role,managed_orgs:role==='user'?['vo_demo']:[],managed_principals:role==='user'?['key_demo']:[]};
-   else if(p==='/admin/overview')data={total_requests:30,total_tokens:20000,total_microcredits:'2500000',active_devices:4,error_requests:1,api_keys:{total:5,active:4,disabled:1,deleted:0},recent_traffic:[trafficBucket],risk_keys:[]};
+   else if(p==='/admin/dashboard')data={total_requests:30,total_tokens:20000,total_microcredits:'2500000',active_devices:4,error_requests:1,api_keys:{total:5,active:4,disabled:1,deleted:0},recent_traffic:[trafficBucket],risk_keys:[]};
    else if(p==='/admin/traffic')data={items:[trafficBucket]};
    else if(p==='/admin/traffic/analytics')data={items:[trafficBucket],summary:trafficBucket,models:[],keys:[],options:{keys:[],models:[],providers:[]}};
    else if(p==='/admin/employee-auth')data={enabled:true,allowed_models:['*'],request_quota:0,token_quota:0,quota_microcredits:'0',rate_limits:[]};
