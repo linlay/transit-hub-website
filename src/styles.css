@@ -493,8 +493,9 @@ td small,
   border-radius: 3px;
 }
 
-.employee-auth-identity { display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: 13px; }
-.employee-auth-identity > span { min-width: 0; overflow-wrap: anywhere; }
+.employee-auth-identity { display: flex; flex-wrap: wrap; align-items: center; min-width: 0; gap: 4px 12px; font-size: 13px; }
+.employee-auth-identity > *, .employee-auth-policy-error { min-width: 0; overflow-wrap: anywhere; }
+.employee-auth-policy-error { flex-basis: 100%; }
 .employee-keys-pagination { display: flex; justify-content: flex-end; align-items: center; gap: 8px; padding: 12px; }
 
 .topbar-actions {
@@ -2237,6 +2238,8 @@ td small {
 .key-table .credential-status-col { width: var(--key-status-width); }
 .key-table .key-period-col { width: var(--key-period-width); }
 .key-table .credential-date-col { width: var(--key-date-width); }
+.credential-table.key-table.employee-keys-table { --key-period-width: 48px; }
+.employee-keys-table .key-models-col { width: 108px; }
 
 .api-keys-page .credential-table-wrap { container-type: inline-size; }
 .api-keys-page .key-table {
@@ -2276,6 +2279,8 @@ td small {
 
 .credential-table.key-table th, .credential-table.key-table td { padding-left: 6px; padding-right: 6px; }
 .credential-table.key-table .row-actions-cell { padding-inline: 4px; }
+.key-table.employee-keys-table :is(.key-period-col, .key-period-cell) { padding-inline: 4px; }
+.employee-keys-table .key-period-col, .employee-keys-table .key-period-cell .key-usage-stack { font-size: 12px; }
 .key-table .sort-header { gap: 3px; font-size: 12px; }
 .key-table .key-window-limited { white-space: normal; }
 .key-usage-detail { cursor: help; text-decoration: underline dotted var(--color-border-control); text-underline-offset: 3px; }

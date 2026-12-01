@@ -99,6 +99,8 @@ export function APIKeyDetail() {
   });
 
   const key = detail.data;
+  const employeeIdentity = key?.employee_identity;
+  const showEmployeeHeader = isEmployee || Boolean(employeeIdentity);
   useEffect(() => {
     if (key?.id && hash === "#api-key-settings") {
       const form = document.getElementById("api-key-settings");
@@ -153,9 +155,31 @@ export function APIKeyDetail() {
     return Promise.all([detail.refetch(), providers.refetch(), usage.refetch(), timeline.refetch(), sessions.refetch(), ...(logsOpen ? [logs.refetch()] : [])]);
   }
 
-  usePageActions(<><IconButton label={t(isEmployee ? "Back to authentication keys" : "Back to API keys")} onClick={() => navigate(backTo)}><ArrowLeft size={16} /></IconButton><RefreshButton disabled={!id} isRefreshing={isRefreshing} onClick={refreshDetail} /></>, [
+  usePageActions(<>
+    {key && showEmployeeHeader ? (
+      <div className="employee-auth-identity">
+        {key.name !== employeeIdentity?.subject ? <strong>{key.name}</strong> : null}
+        {employeeIdentity ? <>
+          <span>{t("Unique identifier")}: <code>{employeeIdentity.subject}</code></span>
+          <span>{t("Policy:")} {t(key.policy_mode === "default" ? key.policy_overrides ? "Employee defaults with overrides" : "Follow current employee defaults" : "Custom")}</span>
+        </> : null}
+      </div>
+    ) : null}
+    {key && employeeIdentity ? (
+      <button type="button" disabled={restoreDefaults.isPending || (key.policy_mode === "default" && !key.policy_overrides)} onClick={() => restoreDefaults.mutate()}>
+        {t("Restore defaults")}
+      </button>
+    ) : null}
+    <IconButton label={t(isEmployee ? "Back to authentication keys" : "Back to API keys")} onClick={() => navigate(backTo)}><ArrowLeft size={16} /></IconButton>
+    <RefreshButton disabled={!id} isRefreshing={isRefreshing} onClick={refreshDetail} />
+    {employeeIdentity && restoreDefaults.error ? <span role="alert" className="employee-auth-policy-error error-text">{restoreDefaults.error.message}</span> : null}
+  </>, [
     backTo, isEmployee, t,
     id,
+    key,
+    restoreDefaults.isPending,
+    restoreDefaults.mutate,
+    restoreDefaults.error,
     isRefreshing,
     logsOpen,
     detail.refetch,
@@ -173,13 +197,6 @@ export function APIKeyDetail() {
       <QueryFeedback query={detail} />
       <QueryFeedback query={usage} />
       {telemetryUnavailable ? <TelemetryUnavailable /> : null}
-      {key.employee_identity ? <section className="panel employee-auth-identity">
-        <span>{t("Policy:")} {t(key.policy_mode === "default" ? key.policy_overrides ? "Employee defaults with overrides" : "Follow current employee defaults" : "Custom")}</span>
-        <button disabled={restoreDefaults.isPending || (key.policy_mode === "default" && !key.policy_overrides)} onClick={() => restoreDefaults.mutate()}>{t("Restore defaults")}</button>
-        {restoreDefaults.error && <span role="alert">{restoreDefaults.error.message}</span>}
-        <span>{t("Unique identifier")}: <code>{key.employee_identity.subject}</code></span>
-        <span>{t("Username")}: {key.name !== key.employee_identity.subject ? key.name : "—"}</span>
-      </section> : null}
       <div className="credits-summary-grid">
         <MetricCard label={t("Total Credits")} value={key?.quota_microcredits ? creditAmount(key.quota_microcredits) : "∞"} detail={t("Lifetime")} />
         <MetricCard label={t("Credits used")} value={creditAmount(key?.used_microcredits ?? 0)} detail={t("Since Credits enabled")} />
@@ -349,8 +366,8 @@ export function APIKeyDetail() {
         <section className="panel">
           <div className="panel-heading">
             <div>
-              <h2>{key.name}</h2>
-              <span className="eyebrow">{t("Settings")}</span>
+              <h2>{showEmployeeHeader ? t("Settings") : key.name}</h2>
+              {!showEmployeeHeader ? <span className="eyebrow">{t("Settings")}</span> : null}
             </div>
             <div className="panel-actions">
               <IconButton label={t("View logs")} className="icon-text" onClick={() => setLogsOpen(true)} type="button"><FileText size={16} /></IconButton>

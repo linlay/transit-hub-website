@@ -160,8 +160,9 @@ try{
     await row.getByRole('checkbox').check();
     for(const width of [1440,1024,320]){
      await page.setViewportSize({width,height:1000});
-     assert.equal((await table.locator('.key-period-col').boundingBox()).width,50);
+     assert.equal((await table.locator('.key-period-col').boundingBox()).width,isEmployee?48:50);
      assert.equal((await table.locator('.credential-date-col').boundingBox()).width,86);
+     if(isEmployee)assert.equal((await table.locator('.key-models-col').boundingBox()).width,108);
      if(!isEmployee){
       const widths=await table.evaluate(element=>{
        const widthOf=selector=>element.querySelector(selector).getBoundingClientRect().width;

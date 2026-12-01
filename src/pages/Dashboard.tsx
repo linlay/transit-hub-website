@@ -8,7 +8,7 @@ import { MetricCard } from "../components/MetricCard";
 import { RefreshButton } from "../components/RefreshButton";
 import { TelemetryUnavailable } from "../components/TelemetryUnavailable";
 import { TrafficChart } from "../components/TrafficChart";
-import { UsageChart } from "../components/UsageChart";
+import { CREDITS_AXIS_WIDTH, UsageChart } from "../components/UsageChart";
 import { APIError, api, isTelemetryError } from "../lib/api";
 import { compactNumber, compactTokenCount, creditAmount, integer, percent, percentValue } from "../lib/format";
 import { useI18n } from "../lib/i18n";
@@ -85,7 +85,7 @@ export function Dashboard() {
             </Select>
           </div>
         </div>
-        <TrafficChart items={trafficItems} />
+        <TrafficChart items={trafficItems} rightAxisWidth={CREDITS_AXIS_WIDTH} />
       </section> : null}
 
       {!telemetryUnavailable ? <section className="panel">

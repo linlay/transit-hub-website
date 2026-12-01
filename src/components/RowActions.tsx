@@ -56,7 +56,7 @@ export function RowActions({ label, items }: { label: string; items: Action[] })
 
   return (
     <>
-      <button ref={trigger} className="row-actions-trigger" type="button" aria-label={label} data-tooltip={label} aria-haspopup="menu" aria-expanded={Boolean(position)} aria-controls={position ? id : undefined}
+      <button ref={trigger} className="row-actions-trigger" type="button" aria-label={label} aria-haspopup="menu" aria-expanded={Boolean(position)} aria-controls={position ? id : undefined}
         onClick={() => position ? close() : open()}
         onKeyDown={(event) => { if (event.key === "ArrowDown") { event.preventDefault(); open(); } }}>
         <MoreHorizontal size={18} />
@@ -74,7 +74,7 @@ export function RowActions({ label, items }: { label: string; items: Action[] })
               buttons[next]?.focus({ preventScroll: true });
             }
           }}>
-          {items.map((item) => <IconButton key={item.label} label={item.label} role="menuitem" type="button" className={item.danger ? "icon-button danger" : "icon-button"} onClick={() => { close(true); item.onSelect(); }}>{item.icon}</IconButton>)}
+          {items.map((item) => <IconButton key={item.label} label={item.label} showTooltip={false} role="menuitem" type="button" className={item.danger ? "icon-button danger" : "icon-button"} onClick={() => { close(true); item.onSelect(); }}>{item.icon}</IconButton>)}
         </div>, document.body,
       ) : null}
     </>

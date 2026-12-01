@@ -3,6 +3,8 @@ import { compactNumber, decimal, integer, MICRO_PER_CREDIT } from "../lib/format
 import { useI18n } from "../lib/i18n";
 import type { TrafficBucket } from "../lib/types";
 
+export const CREDITS_AXIS_WIDTH = 104;
+
 type UsageChartProps = {
   items: TrafficBucket[];
   animate?: boolean;
@@ -34,7 +36,7 @@ export function UsageChart({ items, metric = "average_requests", animate = true 
             orientation="right"
             allowDecimals={!showCredits}
             tickFormatter={showCredits ? integer : compactNumber}
-            width={showCredits ? 104 : undefined}
+            width={showCredits ? CREDITS_AXIS_WIDTH : undefined}
             tickLine={false}
             axisLine={false}
           />

@@ -10,6 +10,7 @@ const OTHER_MODELS_COLOR = "#64748b";
 type TrafficChartProps = {
   items: TrafficBucket[];
   animate?: boolean;
+  rightAxisWidth?: number;
 };
 
 type ModelSeries = {
@@ -26,7 +27,7 @@ type TrafficChartRow = {
   [key: string]: string | number;
 };
 
-export function TrafficChart({ items, animate = true }: TrafficChartProps) {
+export function TrafficChart({ items, animate = true, rightAxisWidth }: TrafficChartProps) {
   const { t } = useI18n();
   const { data, modelSeries } = buildChartData(items, t("Other models"), t("Unknown model"), t("Requests"));
 
@@ -37,7 +38,7 @@ export function TrafficChart({ items, animate = true }: TrafficChartProps) {
           <CartesianGrid strokeDasharray="3 3" vertical={false} />
           <XAxis dataKey="bucket" tickLine={false} axisLine={false} />
           <YAxis yAxisId="requests" tickFormatter={compactNumber} tickLine={false} axisLine={false} />
-          <YAxis yAxisId="tokens" orientation="right" tickFormatter={compactTokenCount} tickLine={false} axisLine={false} />
+          <YAxis yAxisId="tokens" orientation="right" width={rightAxisWidth} tickFormatter={compactTokenCount} tickLine={false} axisLine={false} />
           <Tooltip
             content={({ active, label }) => (
               <TrafficTooltip active={active} item={items.find((item) => item.bucket === String(label))} modelSeries={modelSeries} />
