@@ -183,6 +183,14 @@ export type Overview = {
   degraded_components?: string[];
 };
 
+export type RequestTraceDetail = {
+  request_id: string;
+  request: Record<string, unknown> | null;
+  decision: Record<string, unknown> | null;
+  attempts: Record<string, unknown>[];
+  user_prompts?: (string | null)[];
+};
+
 export type RequestLog = {
  attempt_count?: number;
  fallback_used?: boolean;

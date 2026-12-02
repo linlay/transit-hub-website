@@ -6,7 +6,8 @@ import { useState,type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { api } from "../lib/api";
-import { enterpriseRequest as request,credits,type Row } from "../lib/enterprise";
+import { enterpriseRequest as request,credits } from "../lib/enterprise";
+import type { RequestTraceDetail } from "../lib/types";
 import { localDay,nextDay } from "../lib/finance";
 import { asList,asRecord,fullDate,validDay } from "../lib/integration";
 import { enterpriseValueLabel } from "../lib/enterprise-labels";
@@ -32,7 +33,7 @@ export function RequestTrace(){
  const logs=useQuery({queryKey:['trace-requests',query],queryFn:()=>api.logs(query),enabled:valid});
  const rows=valid?(logs.data?.items??[]):[];
  const filter=(key:string,value:string)=>{setParams(old=>{const next=new URLSearchParams(old);if(value)next.set(key,value);else next.delete(key);if(key!=='offset')next.delete('offset');return next;},{replace:true});};
- const open=(requestID:string)=>{setID(requestID);setParams(old=>{const next=new URLSearchParams(old);next.set('request_id',requestID);return next;});};
+ const open=(requestID:string)=>{setParams(old=>{const next=new URLSearchParams(old);next.set('request_id',requestID);return next;});};
  function toggleSort(key: typeof requestSorts[number], firstDirection: "asc" | "desc") {
   const sortNext = nextTableSort(sort, key, firstDirection);
   setParams(old => {
@@ -50,29 +51,69 @@ export function RequestTrace(){
  }
  function submit(event:FormEvent){event.preventDefault();if(id.trim())open(id.trim());}
  usePageActions(<><RefreshButton disabled={!valid} isRefreshing={logs.isFetching} onClick={()=>logs.refetch()} /></>, [valid, logs.isFetching, logs.refetch]);
- return <section className="page list-page enterprise-page finance-page integration-page"><section className="panel"><p className="page-description">{t('Find a request, then inspect its route and upstream attempts.')}</p>
- <form className="trace-lookup" onSubmit={submit}><Field label={t('Request ID')}><input value={id} onChange={e=>setID(e.target.value)} placeholder={t('Gateway or upstream request ID')} required/></Field><button className="primary" type="submit" disabled={!id.trim()}>{t('Trace request')}</button></form>
- <div className="finance-toolbar"><ResponsiveFilters count={Number(!!channel)+Number(!!status)} summary={[channel,status?t(status==='failed'?'Failed':'Succeeded'):''].filter(Boolean).join(' · ')} onReset={()=>setParams({})}><Field label={t('Start date')}><DateInput type="date" value={from} onChange={e=>filter('from',e.target.value)}/></Field><Field label={t('End date')}><DateInput type="date" value={through} onChange={e=>filter('through',e.target.value)}/></Field><Field label={t('Channel')}><Select value={channel} onChange={e=>filter('channel',e.target.value)}><option value="">{t('All channels')}</option>{providers.data?.providers.map(row=><option key={row.name}>{row.name}</option>)}</Select></Field><Field label={t('Result')}><Select value={status} onChange={e=>filter('status',e.target.value)}><option value="">{t('All results')}</option><option value="success">{t('Succeeded')}</option><option value="failed">{t('Failed')}</option></Select></Field></ResponsiveFilters></div>
+ return <section className="page list-page enterprise-page finance-page integration-page request-trace-page"><section className="panel">
+ <div className="finance-toolbar trace-toolbar">
+ <form className="trace-lookup" onSubmit={submit}><input type="search" aria-label={t('Request ID')} value={id} onChange={e=>setID(e.target.value)} placeholder={t('Request ID')} required/><button className="primary" type="submit" disabled={!id.trim()}>{t('Trace request')}</button></form>
+ <ResponsiveFilters count={Number(!!channel)+Number(!!status)} summary={[channel,status?t(status==='failed'?'Failed':'Succeeded'):''].filter(Boolean).join(' · ')} onReset={()=>setParams({})}><Field label={t('Start date')}><DateInput type="date" value={from} onChange={e=>filter('from',e.target.value)}/></Field><Field label={t('End date')}><DateInput type="date" value={through} onChange={e=>filter('through',e.target.value)}/></Field><Field label={t('Channel')}><Select value={channel} onChange={e=>filter('channel',e.target.value)}><option value="">{t('All channels')}</option>{providers.data?.providers.map(row=><option key={row.name}>{row.name}</option>)}</Select></Field><Field label={t('Result')}><Select value={status} onChange={e=>filter('status',e.target.value)}><option value="">{t('All results')}</option><option value="success">{t('Succeeded')}</option><option value="failed">{t('Failed')}</option></Select></Field></ResponsiveFilters>
+ </div>
  {!valid&&<p role="alert" className="error-text">{t('Choose a valid date range.')}</p>}<QueryFeedback query={logs}/>{providers.isError&&<QueryFeedback query={providers}/>}
  <div className="table-wrap"><table><thead><tr>
   <SortHeader sort={sort} sortKey="started_at" onSort={toggleSort}>{t('Time / request')}</SortHeader>
-  <th>{t('Member / model')}</th><th>{t('Channel')}</th><th className="status-cell">{t('Result')}</th>
+  <th>{t('Model / member')}</th><th>{t('Channel')}</th><th className="status-cell">{t('Result')}</th>
   <SortHeader sort={sort} sortKey="latency_ms" onSort={toggleSort}>{t('Latency')}</SortHeader>
   <SortHeader sort={sort} sortKey="attempt_count" onSort={toggleSort}>{t('Attempts')}</SortHeader>
   <th className="actions-cell">{t('Actions')}</th>
- </tr></thead><tbody>{rows.map(row=><tr key={row.id}><td>{dateTime(row.started_at||row.created_at)}<small className="request-reference" title={row.gateway_request_id||row.upstream_request_id}>{row.gateway_request_id||row.upstream_request_id||'—'}</small></td><td><strong>{row.public_model||'—'}</strong><small>{row.api_key_name||'—'}</small></td><td>{row.provider||'—'}</td><td><span className={`pill ${row.status_code>=400||row.error_type?'danger':'good'}`}>{row.status_code||t('Unavailable')}</span></td><td>{row.latency_ms} ms</td><td>{row.attempt_count??'—'}{row.fallback_used&&<small>{t('Retried')}</small>}</td><td><CompactAction disabled={!row.gateway_request_id&&!row.upstream_request_id} onClick={()=>open(row.gateway_request_id||row.upstream_request_id!)} label={t('View trace')} kind="view" /></td></tr>)}{!rows.length&&!logs.isFetching&&<tr><td colSpan={7} className="muted-cell">{t('No requests match these filters.')}</td></tr>}</tbody></table></div><div className="finance-pagination"><span>{t('Page {page}',{page:offset/limit+1})} · {t('{count} records',{count:rows.length})}</span><div className="table-actions"><button disabled={!offset||logs.isFetching} onClick={()=>filter('offset',String(Math.max(0,offset-limit)))}>{t('Previous')}</button><button disabled={logs.isFetching||(logs.data?.total!=null?offset+rows.length>=logs.data.total:rows.length<limit)} onClick={()=>filter('offset',String(offset+limit))}>{t('Next')}</button></div></div>
+ </tr></thead><tbody>{rows.map(row=>{
+  const requestID=row.gateway_request_id||row.upstream_request_id;
+  return <tr key={row.id}>
+   <td><div className="trace-cell-line"><span>{dateTime(row.started_at||row.created_at)}</span><small className="request-reference" title={requestID}>{requestID||'—'}</small></div></td>
+   <td><div className="trace-cell-line"><strong className="trace-cell-model" title={row.public_model}>{row.public_model||'—'}</strong><small className="trace-cell-member" title={row.api_key_name}>{row.api_key_name||'—'}</small></div></td>
+   <td>{row.provider||'—'}</td>
+   <td><span className={`pill ${row.status_code>=400||row.error_type?'danger':'good'}`}>{row.status_code||t('Unavailable')}</span></td>
+   <td>{row.latency_ms} ms</td>
+   <td><div className="trace-cell-line"><span>{row.attempt_count??'—'}</span>{row.fallback_used&&<small>{t('Retried')}</small>}</div></td>
+   <td><CompactAction disabled={!requestID} onClick={()=>requestID&&open(requestID)} label={t('View trace')} kind="view" /></td>
+  </tr>;
+ })}{!rows.length&&!logs.isFetching&&<tr><td colSpan={7} className="muted-cell">{t('No requests match these filters.')}</td></tr>}</tbody></table></div><div className="finance-pagination"><span>{t('Page {page}',{page:offset/limit+1})} · {t('{count} records',{count:rows.length})}</span><div className="table-actions"><button disabled={!offset||logs.isFetching} onClick={()=>filter('offset',String(Math.max(0,offset-limit)))}>{t('Previous')}</button><button disabled={logs.isFetching||(logs.data?.total!=null?offset+rows.length>=logs.data.total:rows.length<limit)} onClick={()=>filter('offset',String(offset+limit))}>{t('Next')}</button></div></div>
  </section>{selected&&<RequestTraceDialog key={selected} requestID={selected} onClose={()=>setParams(old=>{const next=new URLSearchParams(old);next.delete('request_id');return next;},{replace:true})}/>}</section>;
 }
 export function RequestTraceDialog({requestID,onClose}:{requestID:string;onClose:()=>void}){
- const {t,locale}=useI18n();const trace=useQuery({queryKey:['request-trace',requestID],queryFn:()=>request<Row>(`/admin/requests/${encodeURIComponent(requestID)}`)});
+ const {t,locale}=useI18n();
+ const trace=useQuery({
+  queryKey:['request-trace-user-prompts',requestID],
+  queryFn:()=>request<RequestTraceDetail>(`/admin/requests/${encodeURIComponent(requestID)}?include=user_prompts`),
+  gcTime:0,
+ });
  const data=trace.data,logical=asRecord(data?.request),decision=asRecord(data?.decision),auth=asRecord(decision.auth),routing=asRecord(decision.routing),pin=asRecord(routing.pin),candidates=asList(routing.candidates).map(asRecord),attempts=asList(data?.attempts).map(asRecord);
+ const prompts=data?.user_prompts??[];
+ const failed=Number(logical.status_code)>=400||Boolean(logical.error_type);
  const millis=(value:unknown)=>value==null?'—':`${value} ms`;
- return <ManagementDialog title={t('Request trace details')} onClose={onClose}><div className="trace-dialog-heading"><code>{String(data?.request_id??requestID)}</code><CopyValueButton value={String(data?.request_id??requestID)} label={t('Copy request ID')}/></div><QueryFeedback query={trace}/>{data&&<>
- <dl className="finance-details">{[['Model',String(logical.public_model??decision.model??'—')],['Member',String(logical.api_key_name??auth.principal_name??'—')],['Time',fullDate(logical.started_at,locale)],['Status',String(logical.status_code??'—')],['Latency',millis(logical.latency_ms)],['First byte',millis(logical.ttft_ms)],['Spend (Credits)',logical.charged_microcredits!=null?`${credits(logical.charged_microcredits)} Credits`:'—'],['Billing status',t(enterpriseValueLabel(logical.billing_status))]].map(([label,value])=><div key={label}><dt>{t(label)}</dt><dd>{value}</dd></div>)}</dl>
+ const message=(content:string|null|undefined)=>content==null
+  ? <p className="trace-empty">{t('User message was not recorded or is outside the online retention period.')}</p>
+  : <div className="trace-message">{content||t('Empty message')}</div>;
+ return <ManagementDialog title={t('Request trace details')} onClose={onClose} showCloseAction={false}><div className="trace-detail">
+ <div className="trace-dialog-heading">
+  {Boolean(logical.status_code)&&<span className={`pill ${failed?'danger':'good'}`}>{String(logical.status_code)}</span>}
+  <code>{String(data?.request_id??requestID)}</code>
+  <CopyValueButton value={String(data?.request_id??requestID)} label={t('Copy request ID')}/>
+ </div>
+ <QueryFeedback query={trace}/>{data&&<>
+ <section className="trace-messages">
+  <h3>{t('User messages')}</h3>
+  <div className="trace-message-scroll" role="region" aria-label={t('User messages')} tabIndex={prompts.length ? 0 : undefined}>
+   {message(prompts[prompts.length-1])}
+   {prompts.length>1&&<details className="trace-earlier">
+    <summary>{t('Earlier user messages ({count})',{count:prompts.length-1})}</summary>
+    <ol>{prompts.slice(0,-1).map((content,index)=><li key={index}>{message(content)}</li>)}</ol>
+   </details>}
+  </div>
+ </section>
+ <dl className="trace-facts">{[['Model',String(logical.public_model??decision.model??'—')],['Member',String(logical.api_key_name??auth.principal_name??'—')],['Time',fullDate(logical.started_at??logical.created_at,locale)],['Channel',String(logical.provider||'—')],['Latency',millis(logical.latency_ms)],['First byte',millis(logical.ttft_ms)],['Spend (Credits)',logical.charged_microcredits!=null?`${credits(logical.charged_microcredits)} Credits`:'—'],['Billing status',t(enterpriseValueLabel(logical.billing_status))]].map(([label,value])=><div key={label}><dt>{t(label)}</dt><dd>{value}</dd></div>)}</dl>
  {Boolean(logical.error_type)&&<p className="error-text">{t('Request error')}: <RecordValue value={logical.error_type}/></p>}
- <h3>{t('Routing decision')}</h3><div className="route-current"><span>{t('Pinned route')}: {pin.provider?`${pin.provider} / ${pin.pool??'—'}`:t('None')}</span><span>{t('Session affinity')}: {routing.affinity?String(routing.affinity):t('None')}</span></div>
+ <details className="trace-section"><summary>{t('Routing decision')} <span>{candidates.length}</span></summary><div className="route-current"><span>{t('Pinned route')}: {pin.provider?`${pin.provider} / ${pin.pool??'—'}`:t('None')}</span><span>{t('Session affinity')}: {routing.affinity?String(routing.affinity):t('None')}</span></div>
  {candidates.length>0?<div className="table-wrap"><table><thead><tr><th>{t('Channel')}</th><th>{t('Account pool')}</th><th>{t('Priority')}</th><th>{t('Data region')}</th><th>{t('Eligibility')}</th></tr></thead><tbody>{candidates.map((row,index)=><tr key={index}><td>{String(row.provider)}</td><td>{String(row.pool??'—')}</td><td>{String(row.priority??'—')}</td><td>{t(enterpriseValueLabel(row.region))}</td><td>{t(row.filtered_by_pin?'Excluded by pinned route':row.eligible===false?'Disabled':'Available')}</td></tr>)}</tbody></table></div>:<p className="finance-note">{t('No routing candidates were recorded for this request.')}</p>}
- <h3>{t('Attempt timeline')}</h3>{attempts.length?<ol className="attempt-timeline">{attempts.map((attempt,index)=><li key={String(attempt.no??index)}><div className="attempt-heading"><strong>{t('Attempt {number}',{number:String(attempt.no??index+1)})} · {String(attempt.provider||'—')}</strong><span className={`pill ${attempt.outcome==='committed'?'good':'muted'}`}>{t(enterpriseValueLabel(attempt.outcome))}{attempt.status?` · ${attempt.status}`:''}</span></div><dl className="attempt-metrics">{[['Account pool',attempt.pool],['Account',attempt.account],['Upstream model',attempt.upstream_model],['Latency',millis(attempt.duration_ms)],['First byte',millis(attempt.first_byte_ms)],['Upstream request ID',attempt.upstream_request_id]].map(([label,value])=><div key={String(label)}><dt>{t(String(label))}</dt><dd>{String(value??'—')}</dd></div>)}</dl>{Boolean(attempt.error_class)&&<p className="finance-note">{t('Error type')}: <RecordValue value={attempt.error_class}/></p>}{Boolean(attempt.error_excerpt)&&<p className="trace-error-excerpt">{String(attempt.error_excerpt)}</p>}{attempt.possible_charge===true&&<p className="finance-note">{t('This retried attempt may have incurred an upstream charge.')}</p>}</li>)}</ol>:<p className="finance-note">{t('No upstream attempts were recorded.')}</p>}
- {Boolean(decision.checks||decision.budget)&&<details><summary>{t('Quota and access checks')}</summary><RecordValue value={decision.checks??decision.budget}/></details>}{decision.truncated===true&&<p className="finance-note">{t('The recorded decision was shortened by the gateway.')}</p>}
- </>}</ManagementDialog>;
+ </details>
+ <details className="trace-section"><summary>{t('Attempt timeline')} <span>{attempts.length}</span></summary>{attempts.length?<ol className="attempt-timeline">{attempts.map((attempt,index)=><li key={String(attempt.no??index)}><div className="attempt-heading"><strong>{t('Attempt {number}',{number:String(attempt.no??index+1)})} · {String(attempt.provider||'—')}</strong><span className={`pill ${attempt.outcome==='committed'?'good':'muted'}`}>{t(enterpriseValueLabel(attempt.outcome))}{attempt.status?` · ${attempt.status}`:''}</span></div><dl className="attempt-metrics">{[['Account pool',attempt.pool],['Account',attempt.account],['Upstream model',attempt.upstream_model],['Latency',millis(attempt.duration_ms)],['First byte',millis(attempt.first_byte_ms)],['Upstream request ID',attempt.upstream_request_id]].map(([label,value])=><div key={String(label)}><dt>{t(String(label))}</dt><dd>{String(value??'—')}</dd></div>)}</dl>{Boolean(attempt.error_class)&&<p className="finance-note">{t('Error type')}: <RecordValue value={attempt.error_class}/></p>}{Boolean(attempt.error_excerpt)&&<p className="trace-error-excerpt">{String(attempt.error_excerpt)}</p>}{attempt.possible_charge===true&&<p className="finance-note">{t('This retried attempt may have incurred an upstream charge.')}</p>}</li>)}</ol>:<p className="finance-note">{t('No upstream attempts were recorded.')}</p>}</details>
+ {Boolean(decision.checks||decision.budget)&&<details className="trace-section"><summary>{t('Quota and access checks')}</summary><RecordValue value={decision.checks??decision.budget}/></details>}{decision.truncated===true&&<p className="finance-note">{t('The recorded decision was shortened by the gateway.')}</p>}
+ </>}</div></ManagementDialog>;
 }

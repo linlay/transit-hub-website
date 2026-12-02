@@ -216,10 +216,45 @@ try{
     await page.getByLabel(msg('Source'),{exact:true}).selectOption('mcp');await page.getByLabel(msg('Result'),{exact:true}).selectOption('denied');await page.getByLabel(msg('Search audit records'),{exact:true}).fill('reviewer');await page.getByRole('button',{name:msg('Search'),exact:true}).click();await page.getByRole('button',{name:msg('View details'),exact:true}).first().waitFor();const auditReads=reads.filter(row=>row.p==='/admin/audit-logs');assert.equal(auditReads.at(-1).query.query,'reviewer');assert.equal(auditReads.at(-1).query.via,'mcp');assert.equal(auditReads.at(-1).query.result,'denied');if(role==='user')assert.ok(auditReads.every(row=>row.query.org_id==='vo_demo'));
    }
    if(route==='/request-trace'){
-    await page.getByRole('button',{name:msg('View trace'),exact:true}).first().waitFor();assert.equal(await page.locator('main pre').count(),0);await page.getByRole('button',{name:msg('View trace'),exact:true}).first().click();let dialog=page.getByRole('dialog');await dialog.getByRole('heading',{name:msg('Routing decision'),exact:true}).waitFor();assert.equal(await dialog.locator('.attempt-timeline > li').count(),2);assert.equal(await dialog.locator('pre').count(),0);await dialog.getByText(msg('This retried attempt may have incurred an upstream charge.'),{exact:true}).waitFor();await page.screenshot({path:path.join(output,`${locale}-${role}-request-trace-dialog.png`),fullPage:false});await page.keyboard.press('Escape');await dialog.waitFor({state:'detached'});
-    await page.getByLabel(msg('Request ID'),{exact:true}).fill('thr_demo_failed');await page.getByRole('button',{name:msg('Trace request'),exact:true}).click();dialog=page.getByRole('dialog');await page.waitForFunction(()=>document.querySelectorAll('dialog .attempt-timeline > li').length===1);await page.keyboard.press('Escape');await dialog.waitFor({state:'detached'});
+    const viewTrace=page.getByRole('button',{name:msg('View trace'),exact:true}).first();
+    await viewTrace.waitFor();
+    const inlineCells=await page.locator('main tbody tr').first().locator('.trace-cell-line').evaluateAll(cells=>cells.map(cell=>{
+      const rects=Array.from(cell.children,child=>child.getBoundingClientRect());
+      return Math.max(...rects.map(r=>r.top))-Math.min(...rects.map(r=>r.top));
+    }));
+    assert.equal(inlineCells.length,3);
+    assert.ok(inlineCells.every(delta=>delta<8),'trace row labels share one line');
+    assert.ok(await page.locator('main tbody tr').first().evaluate(row=>row.getBoundingClientRect().height<=40),'compact trace row height');
+    await page.screenshot({path:path.join(output,`${locale}-${role}-request-trace-list.png`)});
+    await viewTrace.click();
+    let dialog=page.getByRole('dialog');
+    await dialog.getByText('最后列出订单量最高的三家门店。',{exact:false}).waitFor();
+    const earlier=dialog.locator('.trace-earlier summary');
+    const timeline=dialog.locator('summary').filter({hasText:msg('Attempt timeline')});
+    assert.equal(await dialog.locator('details[open]').count(),0);
+    assert.equal(await dialog.locator('pre').count(),0);
+    await page.screenshot({path:path.join(output,`${locale}-${role}-request-trace-dialog.png`),fullPage:false});
+    await earlier.click();
+    await dialog.getByText('帮我看一下昨天的订单数据。',{exact:true}).waitFor();
+    await earlier.click();
+    await timeline.click();
+    assert.equal(await dialog.locator('.attempt-timeline > li').count(),2);
+    await dialog.getByText(msg('This retried attempt may have incurred an upstream charge.'),{exact:true}).waitFor();
+    await page.keyboard.press('Escape');await dialog.waitFor({state:'detached'});
+    await page.getByLabel(msg('Request ID'),{exact:true}).fill('thr_demo_long');
+    await page.getByRole('button',{name:msg('Trace request'),exact:true}).click();
+    const scroll=dialog.locator('.trace-message-scroll');
+    await scroll.waitFor();
+    assert.ok(await scroll.evaluate(e=>e.scrollHeight>e.clientHeight&&e.clientHeight<=192),'long prompts scroll inside a bounded region');
+    assert.ok(await dialog.locator('.dialog-body').evaluate(e=>e.scrollHeight<=e.clientHeight+1),'long prompts leave the summary and diagnostics in view');
+    await page.screenshot({path:path.join(output,`${locale}-${role}-request-trace-long-prompt.png`)});
+    await page.keyboard.press('Escape');await dialog.waitFor({state:'detached'});
+    await page.getByLabel(msg('Request ID'),{exact:true}).fill('thr_demo_failed');await page.getByRole('button',{name:msg('Trace request'),exact:true}).click();dialog=page.getByRole('dialog');
+    await dialog.getByText(msg('User message was not recorded or is outside the online retention period.'),{exact:true}).waitFor();
+    assert.equal(await dialog.locator('.attempt-timeline > li').count(),1);
+    await page.keyboard.press('Escape');await dialog.waitFor({state:'detached'});
     await page.getByLabel(msg('Request ID'),{exact:true}).fill('thr_demo_missing');await page.getByRole('button',{name:msg('Trace request'),exact:true}).click();dialog=page.getByRole('dialog');await dialog.getByRole('alert').waitFor();await page.keyboard.press('Escape');await dialog.waitFor({state:'detached'});
-    await page.goto(address+'/request-trace?request_id=thr_demo_retry');dialog=page.getByRole('dialog');await dialog.getByRole('heading',{name:msg('Attempt timeline'),exact:true}).waitFor();await page.keyboard.press('Escape');await dialog.waitFor({state:'detached'});assert.equal(new URL(page.url()).searchParams.has('request_id'),false);
+    await page.goto(address+'/request-trace?request_id=thr_demo_retry');dialog=page.getByRole('dialog');await dialog.getByRole('heading',{name:msg('User messages'),exact:true}).waitFor();await page.keyboard.press('Escape');await dialog.waitFor({state:'detached'});assert.equal(new URL(page.url()).searchParams.has('request_id'),false);
    }
    if(route==='/mcp-access'){
     await page.getByRole('button',{name:'桌面助手',exact:true}).waitFor();await page.locator('main').getByText(/2030/).first().waitFor();assert.equal(await page.locator('main tbody tr').count(),1);assert.equal(await page.locator('main input[type="number"], main input[type="checkbox"], main pre').count(),0);await page.getByLabel(msg('Status'),{exact:true}).selectOption('');assert.equal(await page.locator('main tbody tr').count(),3);

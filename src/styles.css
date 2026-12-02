@@ -2951,18 +2951,47 @@ td.numeric .key-usage-line { justify-content: flex-end; }
 .finance-version { display:block; max-width:140px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; }
 
 /* Auditing and integration use the same browse-first page structure. */
-.trace-lookup { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin-block:12px; }
-.trace-lookup .enterprise-field { flex:0 1 280px; margin:0; }
+.request-trace-page .trace-toolbar { margin-bottom: 8px; gap: 6px 10px; }
+.trace-lookup { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.trace-lookup input { width: 230px; min-width: 0; }
+.trace-lookup button { flex-shrink: 0; }
+.trace-toolbar .enterprise-field :is(input, .date-field) { width: 125px; }
+.trace-toolbar .enterprise-field:has(select) select { width: 112px; }
 .request-reference { display:block; max-width:220px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; }
+.request-trace-page tbody td { height: 36px; padding-block: 3px; white-space: nowrap; }
+.trace-cell-line { display: flex; align-items: baseline; gap: 8px; }
+.trace-cell-line small { margin: 0; }
+.trace-cell-model, .trace-cell-member { overflow: hidden; text-overflow: ellipsis; }
+.trace-cell-model { max-width: 220px; }
+.trace-cell-member { max-width: 120px; }
 .audit-reason { max-width:240px; white-space:normal; overflow-wrap:anywhere; }
 .scope-badges { display:flex; flex-wrap:wrap; gap:6px; max-width:300px; }
 .copy-value-control { display:inline-flex; align-items:center; flex-wrap:wrap; gap:8px; }
-.trace-dialog-heading { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; margin-block:12px 20px; }
-.trace-dialog-heading code { min-width:0; overflow-wrap:anywhere; }
-.attempt-timeline { list-style:none; margin:16px 0; padding:0 0 0 12px; border-left:2px solid var(--color-primary-border); }
-.attempt-timeline > li { padding:16px; margin-bottom:16px; background:var(--color-surface-subtle); border-radius:12px; }
+.dialog:has(.trace-detail) { width: min(760px, calc(100vw - 24px)); gap: 8px; }
+.trace-detail { display: grid; gap: 10px; min-width: 0; }
+.trace-dialog-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.trace-dialog-heading code { flex: 1 1 190px; min-width: 0; overflow-wrap: anywhere; font-size: 12px; color: var(--color-text-muted); }
+.trace-messages { display: grid; gap: 6px; min-width: 0; }
+.trace-detail .trace-messages h3 { margin: 0; font-size: 14px; }
+.trace-message-scroll { max-height: min(25dvh, 192px); overflow-y: auto; overscroll-behavior: contain; padding: 10px 12px; border: 1px solid var(--color-border); background: var(--color-surface-subtle); border-radius: var(--control-radius); }
+.trace-message, .trace-empty { margin: 0; font-size: 14px; line-height: 1.55; }
+.trace-message { white-space: pre-wrap; overflow-wrap: anywhere; }
+.trace-empty, .trace-earlier summary { color: var(--color-text-muted); }
+.trace-earlier { margin-top: 5px; }
+.trace-earlier ol { display: grid; gap: 6px; padding-left: 22px; margin: 6px 0 0; }
+.trace-detail summary { cursor: pointer; padding-block: 7px; font-size: 13px; }
+.trace-section { border-top: 1px solid var(--color-border); }
+.trace-section summary { font-weight: 600; }
+.trace-section summary span { margin-left: 5px; font-weight: 400; color: var(--color-text-muted); }
+.trace-section .route-current { margin: 6px 0 10px; font-size: 13px; }
+.trace-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 12px; margin: 0; }
+.trace-facts dt { font-size: 12px; color: var(--color-text-muted); }
+.trace-facts dd { margin: 3px 0 0; overflow-wrap: anywhere; font-size: 13px; }
+.trace-detail .error-text { margin: 0; }
+.attempt-timeline { list-style:none; margin:6px 0; padding:0 0 0 8px; border-left:2px solid var(--color-primary-border); }
+.attempt-timeline > li { padding:10px; margin-bottom:8px; background:var(--color-surface-subtle); border-radius:8px; }
 .attempt-heading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; }
-.attempt-metrics { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; margin-block:18px 0; }
+.attempt-metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:8px 0 0; }
 .attempt-metrics dt { color:var(--color-text-muted); font-size:12px; }
 .attempt-metrics dd { margin:6px 0 0; overflow-wrap:anywhere; }
 .trace-error-excerpt { white-space:pre-wrap; overflow-wrap:anywhere; font-size:13px; color:var(--color-text-muted); }
@@ -2981,9 +3010,12 @@ td.numeric .key-usage-line { justify-content: flex-end; }
 .connection-steps { padding-left:22px; font-size:14px; line-height:1.7; }
 .connection-steps li { padding-left:6px; margin-bottom:10px; }
 @media(max-width:760px) {
- .trace-lookup { align-items:stretch; }
- .trace-lookup button { min-height:40px; }
- .attempt-metrics { grid-template-columns:minmax(0,1fr); }
+ .trace-lookup { flex: 1 1 190px; }
+ .trace-lookup input { flex: 1; width: 0; }
+ .trace-facts, .attempt-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 760px), (pointer: coarse) {
+ .request-trace-page tbody td { height: 52px; }
 }
 
 /* Compact control contract. Component layout owns spacing; fields own labels only. */

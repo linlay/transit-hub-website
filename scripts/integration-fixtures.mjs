@@ -21,7 +21,13 @@ export function integrationFixture(url,role='super_admin'){
  if(p.startsWith('/admin/requests/')){
   const id=decodeURIComponent(p.split('/').at(-1));const log=traceLogs.find(row=>row.gateway_request_id===id)||traceLogs[0];
   const attempts=[{no:1,started_at:log.started_at,provider:'demo',pool:'primary',account:'main',upstream_model:'upstream-demo',data_region:'domestic',status:503,outcome:log.status_code===200?'retried':'final_failure',error_class:'upstream_5xx',duration_ms:320,header_ms:80,first_byte_ms:null,upstream_request_id:'up_demo_1',error_excerpt:'Upstream service unavailable',ambiguous:true,possible_charge:log.status_code===200,committed:false},...(log.status_code===200?[{no:2,started_at:'2026-11-15T07:59:59Z',provider:'demo-alt',pool:'primary',account:'backup',upstream_model:'upstream-demo',data_region:'domestic',status:200,outcome:'committed',duration_ms:1500,header_ms:100,first_byte_ms:440,upstream_request_id:'up_demo_2',ambiguous:false,committed:true}]:[])];
-  return {request_id:log.gateway_request_id,request:log,decision:{auth:{principal_id:'key_demo',principal_name:'演示员工',source:'employee'},routing:{pin:null,affinity:'',candidates:[{provider:'demo',pool:'primary',priority:0,region:'domestic',eligible:true,filtered_by_pin:false},{provider:'demo-alt',pool:'primary',priority:1,region:'domestic',eligible:true,filtered_by_pin:false}]},checks:[{stage:'budget',allowed:true}],price_version_id:'version_demo'},attempts};
+  const messages = id === 'thr_demo_retry'
+   ? ['帮我看一下昨天的订单数据。','按门店汇总昨天的订单量和销售额。\n最后列出订单量最高的三家门店。']
+   : id === 'thr_demo_long'
+    ? ['帮我准备门店经营复盘。', Array.from({length: 30}, (_, index) => `门店 ${index+1}：请核对订单量、销售额与退款率，并标记异常波动。`).join('\n')]
+    : [];
+  const prompts = url.searchParams.get('include') === 'user_prompts' ? {user_prompts:messages} : {};
+  return {request_id:id,request:log,decision:{auth:{principal_id:'key_demo',principal_name:'演示员工',source:'employee'},routing:{pin:null,affinity:'',candidates:[{provider:'demo',pool:'primary',priority:0,region:'domestic',eligible:true,filtered_by_pin:false},{provider:'demo-alt',pool:'primary',priority:1,region:'domestic',eligible:true,filtered_by_pin:false}]},checks:[{stage:'budget',allowed:true}],price_version_id:'version_demo'},attempts,...prompts};
  }
  return undefined;
 }
