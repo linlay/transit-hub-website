@@ -47,9 +47,16 @@ export async function checkCompactUI(page, address, output, locale, msg) {
         assert.equal(await page.evaluate(() => document.body.scrollWidth > innerWidth + 2), false, `${width} ${theme} ${route} overflow`);
         assert.ok(await page.evaluate(() => document.scrollingElement.scrollHeight <= innerHeight + 1), `${width} ${route} document scroll`);
         if(route==='/request-trace'){
-          const ref=page.locator('td .request-reference').first();await ref.waitFor();
-          await ref.evaluate(e=>{e.textContent='request_'+ 'long_identifier_'.repeat(20);e.title=e.textContent;});
-          assert.equal(await page.evaluate(()=>document.body.scrollWidth>innerWidth+2),false,'long request ID overflow');
+          const ref=page.locator('td .trace-prompt-preview').first();await ref.waitFor();
+          await ref.evaluate(e=>{e.textContent='long prompt '.repeat(60);e.title=e.textContent;});
+          assert.equal(await page.evaluate(()=>document.body.scrollWidth>innerWidth+2),false,'long prompt overflow');
+          if(width===320 && theme==='light'){
+            await page.getByRole('button',{name:msg('View details'),exact:true}).first().click();
+            const calls=page.getByRole('dialog',{name:msg('Call details'),exact:true});
+            await calls.getByRole('button',{name:'thr_demo_retry',exact:true}).waitFor();
+            assert.ok(await calls.evaluate(e=>e.getBoundingClientRect().right<=innerWidth && e.scrollWidth<=e.clientWidth+1),'calls table scrolls inside the dialog');
+            await page.keyboard.press('Escape');await calls.waitFor({state:'detached'});
+          }
         }
         if(theme==='dark'&&((width===1280&&route==='/traffic')||(width===320&&route==='/employee-keys')))await page.screenshot({path:path.join(output,`${locale}-compact-${width}-dark-${route.slice(1)}.png`)});
         if (route === '/audit-logs') {

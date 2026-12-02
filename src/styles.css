@@ -2959,6 +2959,12 @@ td.numeric .key-usage-line { justify-content: flex-end; }
 .trace-toolbar .enterprise-field:has(select) select { width: 112px; }
 .request-reference { display:block; max-width:220px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; }
 .request-trace-page tbody td { height: 36px; padding-block: 3px; white-space: nowrap; }
+.trace-prompt-preview { display: block; max-width: clamp(180px, 32vw, 560px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dialog:has(.trace-group-calls) { width: min(1100px, calc(100vw - 24px)); }
+.trace-group-prompt { margin: 0 0 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.trace-group-calls td { white-space: nowrap; }
+.trace-group-calls td small { display: block; }
+.trace-request-link { color: var(--color-primary-strong); font-family: monospace; }
 .trace-cell-line { display: flex; align-items: baseline; gap: 8px; }
 .trace-cell-line small { margin: 0; }
 .trace-cell-model, .trace-cell-member { overflow: hidden; text-overflow: ellipsis; }

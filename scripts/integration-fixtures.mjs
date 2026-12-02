@@ -17,6 +17,14 @@ export function integrationFixture(url,role='super_admin'){
   const limit=Number(q.get('limit'))||50,more=items.length>limit;items=items.slice(0,limit);return {items,has_more:more,next_cursor:more?String(items.at(-1).id):''};
  }
  if(p==='/admin/mcp-tokens')return {items:integrationTokens,available_scopes:role==='super_admin'?['read','ops','config','principals','org','directory','keys:reveal']:role==='platform_admin'?['read','ops','config','principals','org','keys:reveal']:['read','org']};
+ if(p==='/admin/request-groups')return {items:[{
+  group_id:301,api_key_id:'key_demo',api_key_name:'演示员工',last_called_at:traceLogs[0].started_at,
+  protocol_label:'openai_responses',prompt_preview:'按门店汇总昨天的订单量和销售额。',call_count:10,failure_count:1,
+ }],has_more:false};
+ if(p==='/admin/request-groups/301/calls'){
+  const items=[traceLogs[0],...Array.from({length:8},(_,n)=>({...traceLogs[0],id:303+n,gateway_request_id:`thr_demo_call_${n}`,latency_ms:800+n})),{...traceLogs[1],endpoint_key:'openai_responses'}];
+  return {items,has_more:false};
+ }
  if(p==='/admin/logs'){let items=traceLogs.filter(row=>(!url.searchParams.get('from')||new Date(row.created_at)>=new Date(url.searchParams.get('from')))&&(!url.searchParams.get('to')||new Date(row.created_at)<new Date(url.searchParams.get('to')))&&(!url.searchParams.get('provider')||row.provider===url.searchParams.get('provider'))&&(!url.searchParams.get('status')||(url.searchParams.get('status')==='failed'?row.status_code>=400:row.status_code<400)));const total=items.length,limit=Number(url.searchParams.get('limit'))||50,offset=Number(url.searchParams.get('offset'))||0;return {items:items.slice(offset,offset+limit),total,limit,offset};}
  if(p.startsWith('/admin/requests/')){
   const id=decodeURIComponent(p.split('/').at(-1));const log=traceLogs.find(row=>row.gateway_request_id===id)||traceLogs[0];

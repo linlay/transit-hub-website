@@ -216,21 +216,31 @@ try{
     await page.getByLabel(msg('Source'),{exact:true}).selectOption('mcp');await page.getByLabel(msg('Result'),{exact:true}).selectOption('denied');await page.getByLabel(msg('Search audit records'),{exact:true}).fill('reviewer');await page.getByRole('button',{name:msg('Search'),exact:true}).click();await page.getByRole('button',{name:msg('View details'),exact:true}).first().waitFor();const auditReads=reads.filter(row=>row.p==='/admin/audit-logs');assert.equal(auditReads.at(-1).query.query,'reviewer');assert.equal(auditReads.at(-1).query.via,'mcp');assert.equal(auditReads.at(-1).query.result,'denied');if(role==='user')assert.ok(auditReads.every(row=>row.query.org_id==='vo_demo'));
    }
    if(route==='/request-trace'){
-    const viewTrace=page.getByRole('button',{name:msg('View trace'),exact:true}).first();
-    await viewTrace.waitFor();
-    await page.getByRole('columnheader',{name:msg('Protocol'),exact:true}).waitFor();
-    assert.equal(await page.getByRole('cell',{name:'Resp',exact:true}).getAttribute('title'),'/v1/responses');
-    assert.equal(await page.getByRole('cell',{name:'OpenAI',exact:true}).getAttribute('title'),msg('Endpoint was not recorded'));
-    const inlineCells=await page.locator('main tbody tr').first().locator('.trace-cell-line').evaluateAll(cells=>cells.map(cell=>{
-      const rects=Array.from(cell.children,child=>child.getBoundingClientRect());
-      return Math.max(...rects.map(r=>r.top))-Math.min(...rects.map(r=>r.top));
-    }));
-    assert.equal(inlineCells.length,3);
-    assert.ok(inlineCells.every(delta=>delta<8),'trace row labels share one line');
-    assert.ok(await page.locator('main tbody tr').first().evaluate(row=>row.getBoundingClientRect().height<=40),'compact trace row height');
+    const summary=page.locator('main tbody tr');
+    const details=summary.getByRole('button',{name:msg('View details'),exact:true});
+    await details.waitFor();
+    assert.equal(await summary.count(),1);
+    await summary.getByRole('cell',{name:'10',exact:true}).waitFor();
+    await summary.getByRole('cell',{name:'1',exact:true}).waitFor();
+    assert.equal(await summary.getByRole('cell',{name:'Resp',exact:true}).getAttribute('title'),'/v1/responses');
+    assert.ok(await summary.evaluate(row=>row.getBoundingClientRect().height<=40),'compact trace row height');
+    assert.equal(reads.filter(row=>row.p.endsWith('/calls')).length,0);
     await page.screenshot({path:path.join(output,`${locale}-${role}-request-trace-list.png`)});
-    await viewTrace.click();
-    let dialog=page.getByRole('dialog');
+    await details.click();
+    const calls=page.getByRole('dialog',{name:msg('Call details'),exact:true});
+    await calls.getByRole('button',{name:'thr_demo_retry',exact:true}).waitFor();
+    assert.equal(await calls.locator('tbody tr').count(),10);
+    assert.equal(new Set(await calls.locator('tbody .trace-request-link').allTextContents()).size,10);
+    const retryCall=calls.getByRole('row').filter({has:page.getByRole('button',{name:'thr_demo_retry',exact:true})});
+    await retryCall.getByRole('cell',{name:'demo-model',exact:true}).waitFor();
+    await retryCall.getByRole('cell',{name:'1820 ms',exact:true}).waitFor();
+    await calls.getByText('upstream_unavailable',{exact:true}).waitFor();
+    await page.screenshot({path:path.join(output,`${locale}-${role}-request-trace-calls.png`)});
+    const groupRead=reads.find(row=>row.p==='/admin/request-groups');
+    const callsRead=reads.find(row=>row.p==='/admin/request-groups/301/calls');
+    assert.deepEqual(callsRead.query,groupRead.query);
+    await calls.getByRole('button',{name:'thr_demo_retry',exact:true}).click();
+    let dialog=page.getByRole('dialog',{name:msg('Request trace details'),exact:true});
     await dialog.getByText('最后列出订单量最高的三家门店。',{exact:false}).waitFor();
     const earlier=dialog.locator('.trace-earlier summary');
     const timeline=dialog.locator('summary').filter({hasText:msg('Attempt timeline')});
@@ -244,6 +254,8 @@ try{
     assert.equal(await dialog.locator('.attempt-timeline > li').count(),2);
     await dialog.getByText(msg('This retried attempt may have incurred an upstream charge.'),{exact:true}).waitFor();
     await page.keyboard.press('Escape');await dialog.waitFor({state:'detached'});
+    await calls.getByRole('button',{name:'thr_demo_retry',exact:true}).waitFor();
+    await page.keyboard.press('Escape');await calls.waitFor({state:'detached'});
     await page.getByLabel(msg('Request ID'),{exact:true}).fill('thr_demo_long');
     await page.getByRole('button',{name:msg('Trace request'),exact:true}).click();
     const scroll=dialog.locator('.trace-message-scroll');

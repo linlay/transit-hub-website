@@ -25,6 +25,9 @@ import type {
   RateLimit,
   RateLimitUsage,
   RequestLog,
+  TraceGroup,
+  TraceGroupCall,
+  TracePage,
   TrafficBucket,
   TrafficAnalytics,
 } from "./types";
@@ -155,6 +158,10 @@ export const api = {
     request<ListResponse<TrafficBucket>>("/admin/traffic", { query }),
   logs: (query?: Record<string, string | number | boolean | undefined>) =>
     request<ListResponse<RequestLog>>("/admin/logs", { query }),
+  requestGroups: (query: RequestOptions["query"]) =>
+    request<TracePage<TraceGroup>>("/admin/request-groups", { query }),
+  requestGroupCalls: (groupID: number, query: RequestOptions["query"]) =>
+    request<TracePage<TraceGroupCall>>(`/admin/request-groups/${groupID}/calls`, { query }),
   sessions: (query?: Record<string, string | number | boolean | undefined>) =>
     request<ListResponse<APISession>>("/admin/sessions", { query }),
   prices: () => request<ListResponse<ModelPrice>>("/admin/model-prices"),

@@ -234,6 +234,23 @@ export type RequestLog = {
   created_at: string;
 };
 
+export type TraceGroup = {
+  group_id: number;
+  api_key_id: string;
+  api_key_name: string;
+  last_called_at: string;
+  call_count: number;
+  failure_count: number;
+  prompt_preview: string | null;
+  protocol_label: string;
+};
+
+export type TraceGroupCall = Pick<RequestLog, "id" | "gateway_request_id" | "upstream_request_id" |
+  "public_model" | "protocol" | "endpoint_key" | "provider" | "status_code" | "error_type" |
+  "latency_ms" | "attempt_count" | "started_at">;
+
+export type TracePage<T> = { items: T[]; has_more: boolean };
+
 export type APISession = {
   api_key_id: string;
   api_key_name: string;
