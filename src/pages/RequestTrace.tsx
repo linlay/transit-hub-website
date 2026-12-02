@@ -22,6 +22,22 @@ import { nextTableSort, readTableSort, SortHeader } from "../components/TableSor
 
 const requestSorts = ["started_at", "latency_ms", "attempt_count"] as const;
 
+const traceEndpoints: Record<string, [label: string, path: string]> = {
+ openai_chat_completions: ["Chat", "/v1/chat/completions"],
+ openai_responses: ["Resp", "/v1/responses"],
+ anthropic_messages: ["Msgs", "/v1/messages"],
+ gemini_stream_generate_content: ["Gemini", "/v1beta/models/{model}:streamGenerateContent"],
+ openai_embeddings: ["Embed", "/v1/embeddings"],
+ openai_image_generations: ["Image", "/v1/images/generations"],
+ openai_image_edits: ["Edit", "/v1/images/edits"],
+ openai_image_variations: ["Variant", "/v1/images/variations"],
+ dashscope_tts: ["TTS", "/bailian/v1/services/aigc/multimodal-generation/generation"],
+ minimax_tts: ["TTS", "/minimax/v1/t2a_v2"],
+};
+const traceProtocolLabels: Record<string, string> = {
+ openai: "OpenAI", anthropic: "Anthropic", gemini: "Gemini", dashscope_tts: "TTS", minimax_tts: "TTS",
+};
+
 function firstDay(){const day=new Date();day.setDate(day.getDate()-6);return localDay(day);}
 export function RequestTrace(){
  const {t}=useI18n();const [params,setParams]=useSearchParams();const [id,setID]=useState(params.get('request_id')??'');
@@ -59,22 +75,24 @@ export function RequestTrace(){
  {!valid&&<p role="alert" className="error-text">{t('Choose a valid date range.')}</p>}<QueryFeedback query={logs}/>{providers.isError&&<QueryFeedback query={providers}/>}
  <div className="table-wrap"><table><thead><tr>
   <SortHeader sort={sort} sortKey="started_at" onSort={toggleSort}>{t('Time / request')}</SortHeader>
-  <th>{t('Model / member')}</th><th>{t('Channel')}</th><th className="status-cell">{t('Result')}</th>
+  <th>{t('Model / member')}</th><th>{t('Protocol')}</th><th>{t('Channel')}</th><th className="status-cell">{t('Result')}</th>
   <SortHeader sort={sort} sortKey="latency_ms" onSort={toggleSort}>{t('Latency')}</SortHeader>
   <SortHeader sort={sort} sortKey="attempt_count" onSort={toggleSort}>{t('Attempts')}</SortHeader>
   <th className="actions-cell">{t('Actions')}</th>
  </tr></thead><tbody>{rows.map(row=>{
   const requestID=row.gateway_request_id||row.upstream_request_id;
+  const endpoint=row.endpoint_key?traceEndpoints[row.endpoint_key]:undefined;
   return <tr key={row.id}>
    <td><div className="trace-cell-line"><span>{dateTime(row.started_at||row.created_at)}</span><small className="request-reference" title={requestID}>{requestID||'—'}</small></div></td>
    <td><div className="trace-cell-line"><strong className="trace-cell-model" title={row.public_model}>{row.public_model||'—'}</strong><small className="trace-cell-member" title={row.api_key_name}>{row.api_key_name||'—'}</small></div></td>
+   <td title={endpoint?.[1]??row.endpoint_key??t('Endpoint was not recorded')}>{endpoint?.[0]??traceProtocolLabels[row.protocol]??(row.protocol||'—')}</td>
    <td>{row.provider||'—'}</td>
    <td><span className={`pill ${row.status_code>=400||row.error_type?'danger':'good'}`}>{row.status_code||t('Unavailable')}</span></td>
    <td>{row.latency_ms} ms</td>
    <td><div className="trace-cell-line"><span>{row.attempt_count??'—'}</span>{row.fallback_used&&<small>{t('Retried')}</small>}</div></td>
    <td><CompactAction disabled={!requestID} onClick={()=>requestID&&open(requestID)} label={t('View trace')} kind="view" /></td>
   </tr>;
- })}{!rows.length&&!logs.isFetching&&<tr><td colSpan={7} className="muted-cell">{t('No requests match these filters.')}</td></tr>}</tbody></table></div><div className="finance-pagination"><span>{t('Page {page}',{page:offset/limit+1})} · {t('{count} records',{count:rows.length})}</span><div className="table-actions"><button disabled={!offset||logs.isFetching} onClick={()=>filter('offset',String(Math.max(0,offset-limit)))}>{t('Previous')}</button><button disabled={logs.isFetching||(logs.data?.total!=null?offset+rows.length>=logs.data.total:rows.length<limit)} onClick={()=>filter('offset',String(offset+limit))}>{t('Next')}</button></div></div>
+ })}{!rows.length&&!logs.isFetching&&<tr><td colSpan={8} className="muted-cell">{t('No requests match these filters.')}</td></tr>}</tbody></table></div><div className="finance-pagination"><span>{t('Page {page}',{page:offset/limit+1})} · {t('{count} records',{count:rows.length})}</span><div className="table-actions"><button disabled={!offset||logs.isFetching} onClick={()=>filter('offset',String(Math.max(0,offset-limit)))}>{t('Previous')}</button><button disabled={logs.isFetching||(logs.data?.total!=null?offset+rows.length>=logs.data.total:rows.length<limit)} onClick={()=>filter('offset',String(offset+limit))}>{t('Next')}</button></div></div>
  </section>{selected&&<RequestTraceDialog key={selected} requestID={selected} onClose={()=>setParams(old=>{const next=new URLSearchParams(old);next.delete('request_id');return next;},{replace:true})}/>}</section>;
 }
 export function RequestTraceDialog({requestID,onClose}:{requestID:string;onClose:()=>void}){

@@ -211,6 +211,7 @@ export type RequestLog = {
   api_key_id: string;
   api_key_name: string;
   protocol: string;
+  endpoint_key?: string;
   public_model: string;
   upstream_model: string;
   provider: string;

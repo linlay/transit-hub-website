@@ -592,6 +592,7 @@ export const enterpriseZhCN: Record<string, string> = {
   "Time / request": "时间 / 请求",
   "View trace": "查看追踪",
   "Request trace details": "请求追踪详情",
+  "Endpoint was not recorded": "入口未记录",
   "User messages": "用户消息",
   "Model / member": "模型 / 成员",
   "Earlier user messages ({count})": "更早的用户消息（{count} 条）",

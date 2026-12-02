@@ -218,6 +218,9 @@ try{
    if(route==='/request-trace'){
     const viewTrace=page.getByRole('button',{name:msg('View trace'),exact:true}).first();
     await viewTrace.waitFor();
+    await page.getByRole('columnheader',{name:msg('Protocol'),exact:true}).waitFor();
+    assert.equal(await page.getByRole('cell',{name:'Resp',exact:true}).getAttribute('title'),'/v1/responses');
+    assert.equal(await page.getByRole('cell',{name:'OpenAI',exact:true}).getAttribute('title'),msg('Endpoint was not recorded'));
     const inlineCells=await page.locator('main tbody tr').first().locator('.trace-cell-line').evaluateAll(cells=>cells.map(cell=>{
       const rects=Array.from(cell.children,child=>child.getBoundingClientRect());
       return Math.max(...rects.map(r=>r.top))-Math.min(...rects.map(r=>r.top));

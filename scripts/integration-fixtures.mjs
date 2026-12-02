@@ -7,7 +7,7 @@ export const integrationTokens=[
 ];
 export const syntheticToken='thmcp_DEMO_ONLY_NOT_A_USABLE_CREDENTIAL';
 export const traceLogs=[
- {id:301,gateway_request_id:'thr_demo_retry',created_at:'2026-11-15T08:00:00Z',started_at:'2026-11-15T07:59:58Z',api_key_id:'key_demo',api_key_name:'演示员工',protocol:'openai',public_model:'demo-model',provider:'demo-alt',pool:'primary',account:'backup',status_code:200,latency_ms:1820,ttft_ms:440,attempt_count:2,fallback_used:true,error_type:'',charged_microcredits:'450000',request_tokens:10000,response_tokens:2000,total_tokens:12000,billing_status:'charged',usage_source:'reported'},
+ {id:301,gateway_request_id:'thr_demo_retry',created_at:'2026-11-15T08:00:00Z',started_at:'2026-11-15T07:59:58Z',api_key_id:'key_demo',api_key_name:'演示员工',protocol:'openai',endpoint_key:'openai_responses',public_model:'demo-model',provider:'demo-alt',pool:'primary',account:'backup',status_code:200,latency_ms:1820,ttft_ms:440,attempt_count:2,fallback_used:true,error_type:'',charged_microcredits:'450000',request_tokens:10000,response_tokens:2000,total_tokens:12000,billing_status:'charged',usage_source:'reported'},
  {id:302,gateway_request_id:'thr_demo_failed',created_at:'2026-11-15T07:30:00Z',started_at:'2026-11-15T07:30:00Z',api_key_id:'key_demo',api_key_name:'演示员工',protocol:'openai',public_model:'demo-model',provider:'demo',pool:'primary',account:'main',status_code:503,latency_ms:30000,attempt_count:1,fallback_used:false,error_type:'upstream_unavailable',charged_microcredits:'0',request_tokens:0,response_tokens:0,total_tokens:0,billing_status:'not_charged'},
 ];
 export function integrationFixture(url,role='super_admin'){
