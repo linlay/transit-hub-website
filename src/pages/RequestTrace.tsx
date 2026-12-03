@@ -92,7 +92,7 @@ export function RequestTrace(){
   <th className="actions-cell">{t('Actions')}</th>
  </tr></thead><tbody>{rows.map(row=><tr key={row.group_id}>
   <td>{dateTime(row.last_called_at)}</td><td>{shortPreview(row.api_key_name?.trim()||row.api_key_id||'—',6)}</td>
-  <td title={row.prompt_preview??undefined}>{shortPreview(row.prompt_preview??t('User prompt unavailable'),12)}</td>
+  <td title={row.prompt_preview??undefined}>{row.prompt_preview??t('User prompt unavailable')}</td>
   <ProtocolCell value={row.protocol_label}/>
   <td title={String(row.call_count)}>{row.call_count}</td><td title={String(row.failure_count)} className={row.failure_count?'error-text':undefined}>{row.failure_count}</td>
   <td className="actions-cell"><CompactAction label={t('View details')} kind="view" onClick={()=>setGroup(row)}/></td>

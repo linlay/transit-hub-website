@@ -58,6 +58,8 @@ export async function checkCompactUI(page, address, output, locale, msg) {
             return button.contains(document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2));
           }),`trace details visible without scrolling at ${width}px`);
           if(width===320 && theme==='light'){
+            const promptCell=page.locator('.trace-summary-table tbody tr').first().locator('td').nth(2);
+            assert.ok(await promptCell.evaluate(cell=>cell.textContent===cell.title && cell.scrollWidth>cell.clientWidth && getComputedStyle(cell).textOverflow==='ellipsis'),'narrow column clips the rendered preview at its edge');
             await details.click();
             const calls=page.getByRole('dialog',{name:msg('Call details'),exact:true});
             await calls.getByRole('button',{name:'thr_demo_retry',exact:true}).waitFor();

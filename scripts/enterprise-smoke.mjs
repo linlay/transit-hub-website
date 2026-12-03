@@ -222,8 +222,9 @@ try{
     assert.equal(await summary.count(),1);
     await page.getByRole('columnheader',{name:msg('Calls'),exact:true}).waitFor();
     await page.getByRole('columnheader',{name:msg('Failed'),exact:true}).waitFor();
-    const prompt=summary.getByRole('cell',{name:'按门店汇总昨天的订单量和…',exact:true});
-    assert.equal(await prompt.getAttribute('title'),'按门店汇总昨天的订单量和销售额。');
+    const prompt=summary.getByRole('cell',{name:'按门店汇总昨天的订单量和销售额。 最后列出订单量最高的三家门店。',exact:true});
+    assert.equal(await prompt.textContent(),await prompt.getAttribute('title'));
+    assert.ok(await prompt.evaluate(cell=>cell.scrollWidth<=cell.clientWidth),'desktop column shows the entire prompt preview');
     const keyOnly=page.locator('main tbody tr').filter({has:page.getByRole('cell',{name:'key_se…',exact:true})});
     await keyOnly.getByRole('cell',{name:'这条提问刚好十二个中文字',exact:true}).waitFor();
     await summary.getByRole('cell',{name:'10',exact:true}).waitFor();
