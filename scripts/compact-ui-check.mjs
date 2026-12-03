@@ -60,6 +60,8 @@ export async function checkCompactUI(page, address, output, locale, msg) {
           if(width===320 && theme==='light'){
             const promptCell=page.locator('.trace-summary-table tbody tr').first().locator('td').nth(2);
             assert.ok(await promptCell.evaluate(cell=>cell.textContent===cell.title && cell.scrollWidth>cell.clientWidth && getComputedStyle(cell).textOverflow==='ellipsis'),'narrow column clips the rendered preview at its edge');
+            const keyCell=page.getByRole('cell',{name:'key_service_demo_long_id',exact:true});
+            assert.ok(await keyCell.evaluate(cell=>cell.textContent===cell.title && cell.scrollWidth>cell.clientWidth && getComputedStyle(cell).textOverflow==='ellipsis'),'narrow member column clips the identifier at its edge');
             await details.click();
             const calls=page.getByRole('dialog',{name:msg('Call details'),exact:true});
             await calls.getByRole('button',{name:'thr_demo_retry',exact:true}).waitFor();

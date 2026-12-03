@@ -18,7 +18,7 @@ export function integrationFixture(url,role='super_admin'){
  }
  if(p==='/admin/mcp-tokens')return {items:integrationTokens,available_scopes:role==='super_admin'?['read','ops','config','principals','org','directory','keys:reveal']:role==='platform_admin'?['read','ops','config','principals','org','keys:reveal']:['read','org']};
  if(p==='/admin/request-groups')return {items:[{
-  group_id:301,api_key_id:'key_demo',api_key_name:'演示员工',last_called_at:traceLogs[0].started_at,
+  group_id:301,api_key_id:'key_demo',api_key_name:'演示运营团队成员',last_called_at:traceLogs[0].started_at,
   protocol_label:'openai_responses',prompt_preview:'按门店汇总昨天的订单量和销售额。\n最后列出订单量最高的三家门店。',call_count:10,failure_count:1,
  },{
   group_id:311,api_key_id:'key_service_demo_long_id',api_key_name:'',last_called_at:traceLogs[1].started_at,

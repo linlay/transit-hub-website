@@ -26,11 +26,6 @@ type CallSort = "started_at" | "latency_ms" | "attempt_count";
 type TraceFilters = { from: string; to: string; provider: string; status: string; exclusive_end: boolean };
 const pageSize = 50;
 
-function shortPreview(text: string, limit: number) {
- const characters = Array.from(text);
- return characters.length > limit ? characters.slice(0, limit).join("") + "…" : text;
-}
-
 const traceEndpoints: Record<string, [label: string, path: string]> = {
  openai_chat_completions: ["Chat", "/v1/chat/completions"],
  openai_responses: ["Resp", "/v1/responses"],
@@ -90,13 +85,16 @@ export function RequestTrace(){
   <SortHeader className="trace-count-col" sort={sort} sortKey="call_count" onSort={toggleSort}>{t('Calls')}</SortHeader>
   <SortHeader className="trace-count-col" sort={sort} sortKey="failure_count" onSort={toggleSort}>{t('Failed')}</SortHeader>
   <th className="actions-cell">{t('Actions')}</th>
- </tr></thead><tbody>{rows.map(row=><tr key={row.group_id}>
-  <td>{dateTime(row.last_called_at)}</td><td>{shortPreview(row.api_key_name?.trim()||row.api_key_id||'—',6)}</td>
-  <td title={row.prompt_preview??undefined}>{row.prompt_preview??t('User prompt unavailable')}</td>
-  <ProtocolCell value={row.protocol_label}/>
-  <td title={String(row.call_count)}>{row.call_count}</td><td title={String(row.failure_count)} className={row.failure_count?'error-text':undefined}>{row.failure_count}</td>
-  <td className="actions-cell"><CompactAction label={t('View details')} kind="view" onClick={()=>setGroup(row)}/></td>
- </tr>)}{!rows.length&&groups.isSuccess&&<tr><td colSpan={7} className="muted-cell">{t('No requests match these filters.')}</td></tr>}</tbody></table></div>
+ </tr></thead><tbody>{rows.map(row=>{
+  const member=row.api_key_name?.trim()||row.api_key_id;
+  return <tr key={row.group_id}>
+   <td>{dateTime(row.last_called_at)}</td><td title={member}>{member||'—'}</td>
+   <td title={row.prompt_preview??undefined}>{row.prompt_preview??t('User prompt unavailable')}</td>
+   <ProtocolCell value={row.protocol_label}/>
+   <td title={String(row.call_count)}>{row.call_count}</td><td title={String(row.failure_count)} className={row.failure_count?'error-text':undefined}>{row.failure_count}</td>
+   <td className="actions-cell"><CompactAction label={t('View details')} kind="view" onClick={()=>setGroup(row)}/></td>
+  </tr>;
+ })}{!rows.length&&groups.isSuccess&&<tr><td colSpan={7} className="muted-cell">{t('No requests match these filters.')}</td></tr>}</tbody></table></div>
  <TablePagination offset={offset} limit={pageSize} count={rows.length} hasMore={!!groups.data?.has_more} pending={groups.isFetching} onPageChange={value=>filter('offset',String(value))} alwaysShow/>
  </section>
  {group&&<GroupCallsDialog key={group.group_id} group={group} filters={filters} onClose={()=>setGroup(null)} onTrace={open}/>}

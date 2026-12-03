@@ -216,7 +216,8 @@ try{
     await page.getByLabel(msg('Source'),{exact:true}).selectOption('mcp');await page.getByLabel(msg('Result'),{exact:true}).selectOption('denied');await page.getByLabel(msg('Search audit records'),{exact:true}).fill('reviewer');await page.getByRole('button',{name:msg('Search'),exact:true}).click();await page.getByRole('button',{name:msg('View details'),exact:true}).first().waitFor();const auditReads=reads.filter(row=>row.p==='/admin/audit-logs');assert.equal(auditReads.at(-1).query.query,'reviewer');assert.equal(auditReads.at(-1).query.via,'mcp');assert.equal(auditReads.at(-1).query.result,'denied');if(role==='user')assert.ok(auditReads.every(row=>row.query.org_id==='vo_demo'));
    }
    if(route==='/request-trace'){
-    const summary=page.locator('main tbody tr').filter({has:page.getByRole('cell',{name:'演示员工',exact:true})});
+    const member=page.getByRole('cell',{name:'演示运营团队成员',exact:true});
+    const summary=page.locator('main tbody tr').filter({has:member});
     const details=summary.getByRole('button',{name:msg('View details'),exact:true});
     await details.waitFor();
     assert.equal(await summary.count(),1);
@@ -225,7 +226,10 @@ try{
     const prompt=summary.getByRole('cell',{name:'按门店汇总昨天的订单量和销售额。 最后列出订单量最高的三家门店。',exact:true});
     assert.equal(await prompt.textContent(),await prompt.getAttribute('title'));
     assert.ok(await prompt.evaluate(cell=>cell.scrollWidth<=cell.clientWidth),'desktop column shows the entire prompt preview');
-    const keyOnly=page.locator('main tbody tr').filter({has:page.getByRole('cell',{name:'key_se…',exact:true})});
+    assert.equal(await member.getAttribute('title'),'演示运营团队成员');
+    const keyCell=page.getByRole('cell',{name:'key_service_demo_long_id',exact:true});
+    assert.ok(await keyCell.evaluate(cell=>cell.textContent===cell.title && cell.scrollWidth<=cell.clientWidth),'desktop column shows the entire member identifier when it fits');
+    const keyOnly=page.locator('main tbody tr').filter({has:keyCell});
     await keyOnly.getByRole('cell',{name:'这条提问刚好十二个中文字',exact:true}).waitFor();
     await summary.getByRole('cell',{name:'10',exact:true}).waitFor();
     await summary.getByRole('cell',{name:'1',exact:true}).waitFor();
