@@ -2952,7 +2952,9 @@ td.numeric .key-usage-line { justify-content: flex-end; }
 
 /* Auditing and integration use the same browse-first page structure. */
 .request-trace-page .trace-toolbar { margin-bottom: 8px; gap: 6px 10px; }
+:is(.request-trace-page, .trace-group-calls) .employee-keys-pagination > .muted-cell { font-size: 12px; line-height: 16px; }
 .trace-lookup { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.trace-lookup select { width: auto; flex: 0 0 auto; }
 .trace-lookup input { width: 230px; min-width: 0; }
 .trace-lookup button { flex-shrink: 0; }
 .trace-toolbar .enterprise-field :is(input, .date-field) { width: 125px; }

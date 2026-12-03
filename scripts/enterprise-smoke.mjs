@@ -108,7 +108,17 @@ try{
     const input=writes.at(-1).body;
     data={applied:input.expected_preview==='fixture-preview',preview:'fixture-preview',updated:input.ids.length,items:input.ids.map(id=>({id,name:personal.name,source:id===employeeKey.id?'employee':'admin',models:{before:[],after:input.models.models}}))};
    }
-   if(p==='/admin/requests/thr_demo_missing'){await route.fulfill({status:404,contentType:'application/json',body:JSON.stringify({error:'request not found'})});return;}
+   if(['/admin/employee-keys','/admin/api-keys'].includes(p)&&url.searchParams.get('include_deleted')==='true'&&url.searchParams.has('search')){
+    const term=url.searchParams.get('search');
+    const directory=p==='/admin/employee-keys'?[
+     {...employeeKey,id:'key_demo',name:'尹恺宜'},
+     {...employeeKey,id:'key_namesake',name:'尹恺宜',employee_identity:{subject:'staff-02'}},
+    ]:[{...personal,id:'key_service_demo_long_id',name:'service'}];
+    const items=directory.filter(row=>[row.id,row.name,row.employee_identity?.subject].some(field=>field?.includes(term)));
+    data={items,total:items.length};
+   }
+   if([ '/admin/requests/thr_demo_missing','/admin/requests/尹恺宜' ].includes(decodeURIComponent(p))){await route.fulfill({status:404,contentType:'application/json',body:JSON.stringify({error:'request not found'})});return;}
+   if(p==='/admin/requests/thr_demo_unavailable'){await route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'telemetry unavailable'})});return;}
    await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(data)});
   });
   const page=await context.newPage();latestPage=page;page.on('pageerror',e=>{errors.push(e.message);console.error(e.stack)});
@@ -267,6 +277,20 @@ try{
     await page.keyboard.press('Escape');await dialog.waitFor({state:'detached'});
     await calls.getByRole('button',{name:'thr_demo_retry',exact:true}).waitFor();
     await page.keyboard.press('Escape');await calls.waitFor({state:'detached'});
+    const searchMembers=page.getByRole('searchbox',{name:msg('Search members'),exact:true});
+    const matches=page.getByRole('dialog',{name:msg('Search members'),exact:true});
+    const name='尹恺宜';
+    for(const term of [name,'staff-01','key_service_demo_long_id','unknown-member']){
+     await searchMembers.fill(term);await searchMembers.press('Enter');
+     if(term==='unknown-member')await matches.getByText(msg('No members matched “{search}”.',{search:term})).waitFor();
+     else {
+      await matches.getByRole('cell',{name:term,exact:true}).first().waitFor();
+      assert.equal(await matches.locator('tbody tr').count(),term===name?2:1);
+     }
+     assert.equal(new URL(page.url()).searchParams.has('request_id'),false);
+     await page.keyboard.press('Escape');await matches.waitFor({state:'detached'});
+    }
+    await page.getByLabel(msg('Search by'),{exact:true}).selectOption('request');
     await page.getByLabel(msg('Request ID'),{exact:true}).fill('thr_demo_long');
     await page.getByRole('button',{name:msg('Trace request'),exact:true}).click();
     const scroll=dialog.locator('.trace-message-scroll');
@@ -279,7 +303,27 @@ try{
     await dialog.getByText(msg('User message was not recorded or is outside the online retention period.'),{exact:true}).waitFor();
     assert.equal(await dialog.locator('.attempt-timeline > li').count(),1);
     await page.keyboard.press('Escape');await dialog.waitFor({state:'detached'});
-    await page.getByLabel(msg('Request ID'),{exact:true}).fill('thr_demo_missing');await page.getByRole('button',{name:msg('Trace request'),exact:true}).click();dialog=page.getByRole('dialog');await dialog.getByRole('alert').waitFor();await page.keyboard.press('Escape');await dialog.waitFor({state:'detached'});
+    const requestID=page.getByRole('searchbox',{name:msg('Request ID'),exact:true});
+    await requestID.fill('up_demo_2');await requestID.press('Enter');
+    await dialog.getByRole('heading',{name:msg('User messages'),exact:true}).waitFor();
+    await page.keyboard.press('Escape');await dialog.waitFor({state:'detached'});
+    await requestID.fill('thr_demo_unavailable');await requestID.press('Enter');
+    await dialog.getByRole('alert').getByText('telemetry unavailable').waitFor();
+    await page.keyboard.press('Escape');await dialog.waitFor({state:'detached'});
+    await page.goto(address+'/request-trace?offset=50&channel=demo-alt&request_id='+encodeURIComponent(name));
+    await dialog.getByText(msg('No request matched this ID. Check the full gateway or upstream request ID.')).waitFor();
+    assert.equal(await dialog.getByRole('alert').count(),0);
+    await dialog.getByRole('button',{name:msg('Search members')}).click();
+    const pick=matches.getByRole('row').filter({has:page.getByRole('cell',{name:'staff-01',exact:true})});
+    await pick.getByRole('button',{name,exact:true}).click();
+    await details.waitFor();assert.equal(await page.locator('.trace-summary-table tbody tr').count(),1);
+    const filtered=new URL(page.url()).searchParams;
+    assert.equal(filtered.get('api_key_id'),'key_demo');assert.equal(filtered.get('channel'),'demo-alt');
+    assert.equal(filtered.has('request_id')||filtered.has('offset'),false);
+    await details.click();await calls.getByRole('button',{name:'thr_demo_retry',exact:true}).waitFor();
+    assert.equal(reads.filter(row=>row.p==='/admin/request-groups/301/calls').at(-1).query.api_key_id,'key_demo');
+    await page.keyboard.press('Escape');await calls.waitFor({state:'detached'});
+    await page.getByRole('button',{name:msg('Clear member filter')}).click();await keyCell.waitFor();
     await page.goto(address+'/request-trace?request_id=thr_demo_retry');dialog=page.getByRole('dialog');await dialog.getByRole('heading',{name:msg('User messages'),exact:true}).waitFor();await page.keyboard.press('Escape');await dialog.waitFor({state:'detached'});assert.equal(new URL(page.url()).searchParams.has('request_id'),false);
    }
    if(route==='/mcp-access'){

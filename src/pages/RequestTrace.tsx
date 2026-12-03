@@ -1,11 +1,13 @@
 import { CompactAction } from "../components/CompactAction";
+import { IconButton } from "../components/IconButton";
+import { X } from "lucide-react";
 import { Select, DateInput } from "../components/ThemedControls";
 import { usePageActions } from "../components/Layout";
 import { RefreshButton } from "../components/RefreshButton";
 import { useState,type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
-import { api } from "../lib/api";
+import { api, APIError } from "../lib/api";
 import { enterpriseRequest as request,credits } from "../lib/enterprise";
 import type { RequestTraceDetail, TraceGroup } from "../lib/types";
 import { localDay,nextDay } from "../lib/finance";
@@ -23,7 +25,7 @@ import { TablePagination } from "../components/TablePagination";
 
 const groupSorts = ["started_at", "call_count", "failure_count"] as const;
 type CallSort = "started_at" | "latency_ms" | "attempt_count";
-type TraceFilters = { from: string; to: string; provider: string; status: string; exclusive_end: boolean };
+type TraceFilters = { from: string; to: string; provider: string; status: string; exclusive_end: boolean; api_key_id: string };
 const pageSize = 50;
 
 const traceEndpoints: Record<string, [label: string, path: string]> = {
@@ -44,13 +46,17 @@ const traceProtocolLabels: Record<string, string> = {
 
 function firstDay(){const day=new Date();day.setDate(day.getDate()-6);return localDay(day);}
 export function RequestTrace(){
- const {t}=useI18n();const [params,setParams]=useSearchParams();const [id,setID]=useState(params.get('request_id')??'');
+ const {t}=useI18n();const [params,setParams]=useSearchParams();
+ const [lookup,setLookup]=useState(params.has('request_id') ? 'request' : 'member');
+ const [input,setInput]=useState(params.get('request_id')??'');
+ const [memberSearch,setMemberSearch]=useState('');
+ const memberID=params.get('api_key_id')??'';
  const [group,setGroup]=useState<TraceGroup | null>(null);
  const selected=params.get('request_id')??'',from=params.get('from')??firstDay(),through=params.get('through')??localDay(),channel=params.get('channel')??'',status=params.get('status')??'',offset=Math.max(0,Number.parseInt(params.get('offset')??'',10)||0);
  const valid=validDay(from)&&validDay(through)&&from<=through;
  const sort=readTableSort(params,groupSorts);
  const providers=useQuery({queryKey:['providers'],queryFn:api.providers});
- const filters:TraceFilters={from:new Date(`${valid?from:localDay()}T00:00:00`).toISOString(),to:new Date(`${nextDay(valid?through:localDay())}T00:00:00`).toISOString(),provider:channel,status,exclusive_end:true};
+ const filters:TraceFilters={from:new Date(`${valid?from:localDay()}T00:00:00`).toISOString(),to:new Date(`${nextDay(valid?through:localDay())}T00:00:00`).toISOString(),provider:channel,status,exclusive_end:true,api_key_id:memberID};
  const query={...filters,limit:pageSize,offset,sort:sort?.key,dir:sort?.dir};
  const groups=useQuery({queryKey:['trace-groups',query],queryFn:()=>api.requestGroups(query),enabled:valid,gcTime:0});
  const rows=valid?(groups.data?.items??[]):[];
@@ -71,11 +77,36 @@ export function RequestTrace(){
    return next;
   }, { replace: true });
  }
- function submit(event:FormEvent){event.preventDefault();if(id.trim())open(id.trim());}
+ function submit(event:FormEvent){
+  event.preventDefault();
+  const term=input.trim();
+  if(!term)return;
+  if(lookup==='member')setMemberSearch(term);
+  else open(term);
+ }
+ function closeRequest(){
+  setParams(old=>{const next=new URLSearchParams(old);next.delete('request_id');return next;},{replace:true});
+ }
+ function searchMissingIDAsMember(){
+  closeRequest();
+  setGroup(null);
+  setLookup('member');
+  setInput(selected);
+  setMemberSearch(selected);
+ }
  usePageActions(<><RefreshButton disabled={!valid} isRefreshing={groups.isFetching} onClick={()=>groups.refetch()} /></>, [valid, groups.isFetching, groups.refetch]);
  return <section className="page list-page enterprise-page finance-page integration-page request-trace-page"><section className="panel">
  <div className="finance-toolbar trace-toolbar">
- <form className="trace-lookup" onSubmit={submit}><input type="search" aria-label={t('Request ID')} value={id} onChange={e=>setID(e.target.value)} placeholder={t('Request ID')} required/><button className="primary" type="submit" disabled={!id.trim()}>{t('Trace request')}</button></form>
+ <form className="trace-lookup" onSubmit={submit}>
+  <Select aria-label={t('Search by')} value={lookup} onChange={e=>setLookup(e.target.value)}>
+   <option value="member">{t('Member')}</option><option value="request">{t('Request ID')}</option>
+  </Select>
+  <input type="search" aria-label={t(lookup==='member'?'Search members':'Request ID')} value={input} onChange={e=>setInput(e.target.value)}
+   placeholder={t(lookup==='member'?'Name, user ID or employee ID':'Gateway or upstream request ID')} required/>
+  <button className="primary" type="submit" disabled={!input.trim()}>{t(lookup==='member'?'Search':'Trace request')}</button>
+ </form>
+ {memberID&&<span className="filter-chip">{t('Member')} · {rows[0]?.api_key_name||memberID}
+  <IconButton label={t('Clear member filter')} onClick={()=>filter('api_key_id','')}><X size={14}/></IconButton></span>}
  <ResponsiveFilters count={Number(!!channel)+Number(!!status)} summary={[channel,status?t(status==='failed'?'Failed':'Succeeded'):''].filter(Boolean).join(' · ')} onReset={()=>setParams({})}><Field label={t('Start date')}><DateInput type="date" value={from} onChange={e=>filter('from',e.target.value)}/></Field><Field label={t('End date')}><DateInput type="date" value={through} onChange={e=>filter('through',e.target.value)}/></Field><Field label={t('Channel')}><Select value={channel} onChange={e=>filter('channel',e.target.value)}><option value="">{t('All channels')}</option>{providers.data?.providers.map(row=><option key={row.name}>{row.name}</option>)}</Select></Field><Field label={t('Result')}><Select value={status} onChange={e=>filter('status',e.target.value)}><option value="">{t('All results')}</option><option value="success">{t('Succeeded')}</option><option value="failed">{t('Failed')}</option></Select></Field></ResponsiveFilters>
  </div>
  {!valid&&<p role="alert" className="error-text">{t('Choose a valid date range.')}</p>}<QueryFeedback query={groups}/>{providers.isError&&<QueryFeedback query={providers}/>}
@@ -98,7 +129,37 @@ export function RequestTrace(){
  <TablePagination offset={offset} limit={pageSize} count={rows.length} hasMore={!!groups.data?.has_more} pending={groups.isFetching} onPageChange={value=>filter('offset',String(value))} alwaysShow/>
  </section>
  {group&&<GroupCallsDialog key={group.group_id} group={group} filters={filters} onClose={()=>setGroup(null)} onTrace={open}/>}
- {selected&&<RequestTraceDialog key={selected} requestID={selected} onClose={()=>setParams(old=>{const next=new URLSearchParams(old);next.delete('request_id');return next;},{replace:true})}/>}</section>;
+ {selected&&<RequestTraceDialog key={selected} requestID={selected} onClose={closeRequest} onSearchMember={searchMissingIDAsMember}/>}
+ {memberSearch&&<TraceMemberResults search={memberSearch} onClose={()=>setMemberSearch('')} onSelect={member=>{
+  filter('api_key_id',member);setMemberSearch('');
+ }}/>}</section>;
+}
+
+function TraceMemberResults({search,onClose,onSelect}:{search:string;onClose:()=>void;onSelect:(id:string)=>void}){
+ const {t}=useI18n();
+ const members=useQuery({
+  queryKey:['trace-member-search',search],gcTime:0,
+  queryFn:async()=>{
+   const query={search,limit:20,include_deleted:true};
+   const [employees,keys]=await Promise.all([api.employeeKeys(query),api.apiKeys(query)]);
+   return {
+    items:[...employees.items,...keys.items],
+    more:[employees,keys].some(page=>(page.total??0)>page.items.length),
+   };
+  },
+ });
+ return <ManagementDialog title={t('Search members')} onClose={onClose} showCloseAction={false}>
+  <QueryFeedback query={members}/>
+  {members.data&&(!members.data.items.length
+   ? <p role="status">{t('No members matched “{search}”.',{search})}</p>
+   : <><div className="table-wrap"><table><thead><tr><th>{t('Member')}</th><th>{t('Employee ID')}</th><th>{t('User ID')}</th></tr></thead>
+    <tbody>{members.data.items.map(member=><tr key={member.id}>
+     <td><button className="trace-request-link" onClick={()=>onSelect(member.id)}>{member.name||member.id}</button></td>
+     <td>{member.employee_identity?.subject||'—'}</td><td>{member.id}</td>
+    </tr>)}</tbody></table></div>
+    {members.data.more&&<p className="finance-note">{t('More members match. Narrow your search to see them.')}</p>}
+   </>)}
+ </ManagementDialog>;
 }
 
 function ProtocolCell({value,protocol}:{value:string;protocol?:string}){
@@ -141,7 +202,7 @@ function GroupCallsDialog({group,filters,onClose,onTrace}:{
  </div></ManagementDialog>;
 }
 
-export function RequestTraceDialog({requestID,onClose}:{requestID:string;onClose:()=>void}){
+function RequestTraceDialog({requestID,onClose,onSearchMember}:{requestID:string;onClose:()=>void;onSearchMember:()=>void}){
  const {t,locale}=useI18n();
  const trace=useQuery({
   queryKey:['request-trace-user-prompts',requestID],
@@ -150,6 +211,7 @@ export function RequestTraceDialog({requestID,onClose}:{requestID:string;onClose
  });
  const data=trace.data,logical=asRecord(data?.request),decision=asRecord(data?.decision),auth=asRecord(decision.auth),routing=asRecord(decision.routing),pin=asRecord(routing.pin),candidates=asList(routing.candidates).map(asRecord),attempts=asList(data?.attempts).map(asRecord);
  const prompts=data?.user_prompts??[];
+ const missing=trace.error instanceof APIError && trace.error.status===404;
  const failed=Number(logical.status_code)>=400||Boolean(logical.error_type);
  const millis=(value:unknown)=>value==null?'—':`${value} ms`;
  const message=(content:string|null|undefined)=>content==null
@@ -159,9 +221,11 @@ export function RequestTraceDialog({requestID,onClose}:{requestID:string;onClose
  <div className="trace-dialog-heading">
   {Boolean(logical.status_code)&&<span className={`pill ${failed?'danger':'good'}`}>{String(logical.status_code)}</span>}
   <code>{String(data?.request_id??requestID)}</code>
-  <CopyValueButton value={String(data?.request_id??requestID)} label={t('Copy request ID')}/>
+  {data&&<CopyValueButton value={String(data.request_id??requestID)} label={t('Copy request ID')}/>}
  </div>
- <QueryFeedback query={trace}/>{data&&<>
+ {missing?<div><p role="status">{t('No request matched this ID. Check the full gateway or upstream request ID.')}</p>
+  <button type="button" className="icon-text" onClick={onSearchMember}>{t('Search members')}</button></div>:<QueryFeedback query={trace}/>}
+ {data&&<>
  <section className="trace-messages">
   <h3>{t('User messages')}</h3>
   <div className="trace-message-scroll" role="region" aria-label={t('User messages')} tabIndex={prompts.length ? 0 : undefined}>

@@ -49,6 +49,9 @@ export async function checkCompactUI(page, address, output, locale, msg) {
         if(route==='/request-trace'){
           const details=page.getByRole('button',{name:msg('View details'),exact:true}).first();
           await details.waitFor();
+          const pagination=page.locator('.request-trace-page .employee-keys-pagination');
+          assert.equal(await pagination.locator('.muted-cell').evaluate(e=>getComputedStyle(e).fontSize),'12px');
+          if(width===320)assert.ok(await pagination.getByRole('button').evaluateAll(buttons=>buttons.every(b=>b.offsetWidth>=44 && b.offsetHeight>=44)),'touch pagination targets');
           const widths=await page.locator('.trace-summary-table thead th').evaluateAll(cells=>cells.map(cell=>cell.getBoundingClientRect().width));
           const [time,member,prompt,protocol,calls,failed,actions]=widths;
           assert.deepEqual([time,protocol,calls,failed,actions].map(Math.round),[120,104,80,80,64],`fixed trace columns at ${width}px`);

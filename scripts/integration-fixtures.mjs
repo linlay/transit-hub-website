@@ -23,7 +23,7 @@ export function integrationFixture(url,role='super_admin'){
  },{
   group_id:311,api_key_id:'key_service_demo_long_id',api_key_name:'',last_called_at:traceLogs[1].started_at,
   protocol_label:'openai_responses',prompt_preview:'这条提问刚好十二个中文字',call_count:1,failure_count:0,
- }],has_more:false};
+ }].filter(row=>!url.searchParams.has('api_key_id')||row.api_key_id===url.searchParams.get('api_key_id')),has_more:false};
  if(p==='/admin/request-groups/311/calls')return {items:[{...traceLogs[0],id:311,gateway_request_id:'thr_key_only',started_at:traceLogs[1].started_at}],has_more:false};
  if(p==='/admin/request-groups/301/calls'){
   const items=[traceLogs[0],...Array.from({length:8},(_,n)=>({...traceLogs[0],id:303+n,gateway_request_id:`thr_demo_call_${n}`,latency_ms:800+n})),{...traceLogs[1],endpoint_key:'openai_responses'}];
