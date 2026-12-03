@@ -49,6 +49,10 @@ export async function checkCompactUI(page, address, output, locale, msg) {
         if(route==='/request-trace'){
           const details=page.getByRole('button',{name:msg('View details'),exact:true}).first();
           await details.waitFor();
+          const widths=await page.locator('.trace-summary-table thead th').evaluateAll(cells=>cells.map(cell=>cell.getBoundingClientRect().width));
+          const [time,member,prompt,protocol,calls,failed,actions]=widths;
+          assert.deepEqual([time,protocol,calls,failed,actions].map(Math.round),[120,104,80,80,64],`fixed trace columns at ${width}px`);
+          assert.ok(Math.abs(prompt-2*member)<=1,`prompt gets twice the member width at ${width}px`);
           assert.ok(await details.evaluate(button=>{
             const rect=button.getBoundingClientRect();
             return button.contains(document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2));

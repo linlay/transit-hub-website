@@ -2959,7 +2959,25 @@ td.numeric .key-usage-line { justify-content: flex-end; }
 .trace-toolbar .enterprise-field:has(select) select { width: 112px; }
 .request-reference { display:block; max-width:220px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; }
 .request-trace-page tbody td { height: 36px; padding-block: 3px; white-space: nowrap; }
-.trace-preview-column { width: 1%; }
+.trace-summary-scroll { container-type: inline-size; }
+.trace-summary-table {
+  --time-width: 120px;
+  --protocol-width: 104px;
+  --count-width: 80px;
+  --actions-width: 64px;
+  --fixed-width: calc(var(--time-width) + var(--protocol-width) + 2 * var(--count-width) + var(--actions-width));
+  --text-width: max(324px, calc(100cqw - var(--fixed-width)));
+  table-layout: fixed;
+  min-width: calc(var(--fixed-width) + var(--text-width));
+}
+.trace-summary-table .trace-time-col { width: var(--time-width); }
+.trace-summary-table .trace-member-col { width: calc(var(--text-width) / 3); }
+.trace-summary-table .trace-protocol-col { width: var(--protocol-width); }
+.trace-summary-table .trace-count-col { width: var(--count-width); }
+.trace-summary-table th.actions-cell { width: var(--actions-width); }
+.trace-summary-table :is(th, td) { padding-inline: 6px; }
+.trace-summary-table th.sortable .sort-header { padding-inline: 4px; }
+.trace-summary-table td:not(.actions-cell) { overflow: hidden; text-overflow: ellipsis; }
 .dialog:has(.trace-group-calls) { width: min(1100px, calc(100vw - 24px)); }
 .trace-group-prompt { margin: 0 0 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .trace-group-calls td { white-space: nowrap; }
