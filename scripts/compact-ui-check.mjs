@@ -47,11 +47,14 @@ export async function checkCompactUI(page, address, output, locale, msg) {
         assert.equal(await page.evaluate(() => document.body.scrollWidth > innerWidth + 2), false, `${width} ${theme} ${route} overflow`);
         assert.ok(await page.evaluate(() => document.scrollingElement.scrollHeight <= innerHeight + 1), `${width} ${route} document scroll`);
         if(route==='/request-trace'){
-          const ref=page.locator('td .trace-prompt-preview').first();await ref.waitFor();
-          await ref.evaluate(e=>{e.textContent='long prompt '.repeat(60);e.title=e.textContent;});
-          assert.equal(await page.evaluate(()=>document.body.scrollWidth>innerWidth+2),false,'long prompt overflow');
+          const details=page.getByRole('button',{name:msg('View details'),exact:true}).first();
+          await details.waitFor();
+          assert.ok(await details.evaluate(button=>{
+            const rect=button.getBoundingClientRect();
+            return button.contains(document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2));
+          }),`trace details visible without scrolling at ${width}px`);
           if(width===320 && theme==='light'){
-            await page.getByRole('button',{name:msg('View details'),exact:true}).first().click();
+            await details.click();
             const calls=page.getByRole('dialog',{name:msg('Call details'),exact:true});
             await calls.getByRole('button',{name:'thr_demo_retry',exact:true}).waitFor();
             assert.ok(await calls.evaluate(e=>e.getBoundingClientRect().right<=innerWidth && e.scrollWidth<=e.clientWidth+1),'calls table scrolls inside the dialog');

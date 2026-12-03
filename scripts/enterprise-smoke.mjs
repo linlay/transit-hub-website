@@ -216,10 +216,16 @@ try{
     await page.getByLabel(msg('Source'),{exact:true}).selectOption('mcp');await page.getByLabel(msg('Result'),{exact:true}).selectOption('denied');await page.getByLabel(msg('Search audit records'),{exact:true}).fill('reviewer');await page.getByRole('button',{name:msg('Search'),exact:true}).click();await page.getByRole('button',{name:msg('View details'),exact:true}).first().waitFor();const auditReads=reads.filter(row=>row.p==='/admin/audit-logs');assert.equal(auditReads.at(-1).query.query,'reviewer');assert.equal(auditReads.at(-1).query.via,'mcp');assert.equal(auditReads.at(-1).query.result,'denied');if(role==='user')assert.ok(auditReads.every(row=>row.query.org_id==='vo_demo'));
    }
    if(route==='/request-trace'){
-    const summary=page.locator('main tbody tr');
+    const summary=page.locator('main tbody tr').filter({has:page.getByRole('cell',{name:'演示员工',exact:true})});
     const details=summary.getByRole('button',{name:msg('View details'),exact:true});
     await details.waitFor();
     assert.equal(await summary.count(),1);
+    await page.getByRole('columnheader',{name:msg('Calls'),exact:true}).waitFor();
+    await page.getByRole('columnheader',{name:msg('Failed'),exact:true}).waitFor();
+    const prompt=summary.getByRole('cell',{name:'按门店汇总昨天的订单量和…',exact:true});
+    assert.equal(await prompt.getAttribute('title'),'按门店汇总昨天的订单量和销售额。');
+    const keyOnly=page.locator('main tbody tr').filter({has:page.getByRole('cell',{name:'key_se…',exact:true})});
+    await keyOnly.getByRole('cell',{name:'这条提问刚好十二个中文字',exact:true}).waitFor();
     await summary.getByRole('cell',{name:'10',exact:true}).waitFor();
     await summary.getByRole('cell',{name:'1',exact:true}).waitFor();
     assert.equal(await summary.getByRole('cell',{name:'Resp',exact:true}).getAttribute('title'),'/v1/responses');

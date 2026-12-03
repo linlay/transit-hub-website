@@ -2959,7 +2959,7 @@ td.numeric .key-usage-line { justify-content: flex-end; }
 .trace-toolbar .enterprise-field:has(select) select { width: 112px; }
 .request-reference { display:block; max-width:220px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; }
 .request-trace-page tbody td { height: 36px; padding-block: 3px; white-space: nowrap; }
-.trace-prompt-preview { display: block; max-width: clamp(180px, 32vw, 560px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trace-preview-column { width: 1%; }
 .dialog:has(.trace-group-calls) { width: min(1100px, calc(100vw - 24px)); }
 .trace-group-prompt { margin: 0 0 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .trace-group-calls td { white-space: nowrap; }

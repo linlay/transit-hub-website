@@ -26,6 +26,11 @@ type CallSort = "started_at" | "latency_ms" | "attempt_count";
 type TraceFilters = { from: string; to: string; provider: string; status: string; exclusive_end: boolean };
 const pageSize = 50;
 
+function shortPreview(text: string, limit: number) {
+ const characters = Array.from(text);
+ return characters.length > limit ? characters.slice(0, limit).join("") + "…" : text;
+}
+
 const traceEndpoints: Record<string, [label: string, path: string]> = {
  openai_chat_completions: ["Chat", "/v1/chat/completions"],
  openai_responses: ["Resp", "/v1/responses"],
@@ -79,18 +84,18 @@ export function RequestTrace(){
  <ResponsiveFilters count={Number(!!channel)+Number(!!status)} summary={[channel,status?t(status==='failed'?'Failed':'Succeeded'):''].filter(Boolean).join(' · ')} onReset={()=>setParams({})}><Field label={t('Start date')}><DateInput type="date" value={from} onChange={e=>filter('from',e.target.value)}/></Field><Field label={t('End date')}><DateInput type="date" value={through} onChange={e=>filter('through',e.target.value)}/></Field><Field label={t('Channel')}><Select value={channel} onChange={e=>filter('channel',e.target.value)}><option value="">{t('All channels')}</option>{providers.data?.providers.map(row=><option key={row.name}>{row.name}</option>)}</Select></Field><Field label={t('Result')}><Select value={status} onChange={e=>filter('status',e.target.value)}><option value="">{t('All results')}</option><option value="success">{t('Succeeded')}</option><option value="failed">{t('Failed')}</option></Select></Field></ResponsiveFilters>
  </div>
  {!valid&&<p role="alert" className="error-text">{t('Choose a valid date range.')}</p>}<QueryFeedback query={groups}/>{providers.isError&&<QueryFeedback query={providers}/>}
- <div className="table-wrap"><table><thead><tr>
+ <div className="table-wrap"><table className="pinned-table"><thead><tr>
   <SortHeader sort={sort} sortKey="started_at" onSort={toggleSort}>{t('Last call')}</SortHeader>
-  <th>{t('Member')}</th><th>{t('User prompt')}</th><th>{t('Protocol')}</th>
-  <SortHeader sort={sort} sortKey="call_count" onSort={toggleSort}>{t('Model calls')}</SortHeader>
-  <SortHeader sort={sort} sortKey="failure_count" onSort={toggleSort}>{t('Failed calls')}</SortHeader>
+  <th className="trace-preview-column">{t('Member')}</th><th className="trace-preview-column">{t('User prompt')}</th><th>{t('Protocol')}</th>
+  <SortHeader sort={sort} sortKey="call_count" onSort={toggleSort}>{t('Calls')}</SortHeader>
+  <SortHeader sort={sort} sortKey="failure_count" onSort={toggleSort}>{t('Failed')}</SortHeader>
   <th className="actions-cell">{t('Actions')}</th>
  </tr></thead><tbody>{rows.map(row=><tr key={row.group_id}>
-  <td>{dateTime(row.last_called_at)}</td><td title={row.api_key_id}>{row.api_key_name||row.api_key_id||'—'}</td>
-  <td><span className="trace-prompt-preview" title={row.prompt_preview??undefined}>{row.prompt_preview??t('User prompt unavailable')}</span></td>
+  <td>{dateTime(row.last_called_at)}</td><td>{shortPreview(row.api_key_name?.trim()||row.api_key_id||'—',6)}</td>
+  <td title={row.prompt_preview??undefined}>{shortPreview(row.prompt_preview??t('User prompt unavailable'),12)}</td>
   <ProtocolCell value={row.protocol_label}/>
   <td>{row.call_count}</td><td className={row.failure_count?'error-text':undefined}>{row.failure_count}</td>
-  <td><CompactAction label={t('View details')} kind="view" onClick={()=>setGroup(row)}/></td>
+  <td className="actions-cell"><CompactAction label={t('View details')} kind="view" onClick={()=>setGroup(row)}/></td>
  </tr>)}{!rows.length&&groups.isSuccess&&<tr><td colSpan={7} className="muted-cell">{t('No requests match these filters.')}</td></tr>}</tbody></table></div>
  <TablePagination offset={offset} limit={pageSize} count={rows.length} hasMore={!!groups.data?.has_more} pending={groups.isFetching} onPageChange={value=>filter('offset',String(value))} alwaysShow/>
  </section>
