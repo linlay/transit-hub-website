@@ -111,6 +111,7 @@ const zhCN: Record<string, string> = {
   "Cache hit rate": "缓存命中率",
   "Previous page": "上一页",
   "Next page": "下一页",
+  "Rows per page": "每页条数",
 
   "Used": "已用",
   "Cumulative": "累计",
@@ -331,6 +332,8 @@ const zhCN: Record<string, string> = {
   "Allowed models": "允许模型",
   "Clear all": "清空",
   "Select all": "全选",
+  "Select all matching keys": "全选符合筛选条件的密钥",
+  "Select all keys on this page": "全选当前页密钥",
   "No provider models loaded.": "尚未加载供应商模型。",
   "Rate limits": "速率限制",
   Window: "窗口",

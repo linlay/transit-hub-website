@@ -1,7 +1,8 @@
 import { TablePagination } from "../components/TablePagination";
 import { SortHeader, nextTableSort, readTableSort } from "../components/TableSort";
 import { Select } from "../components/ThemedControls";
-import { useListFilters, useDebouncedValue } from "../lib/useListFilters";
+import { useDebouncedValue } from "../lib/useListFilters";
+import { useCredentialPagination } from "../lib/useCredentialPagination";
 import { useListScroll } from "../lib/useListScroll";
 import { QueryFeedback } from "../components/QueryFeedback";
 import { IconButton } from "../components/IconButton";
@@ -28,18 +29,15 @@ import { useI18n } from "../lib/i18n";
 import { PAGE_REFETCH_INTERVAL_MS } from "../lib/query";
 
 const grantSortKeys = ["issued_count", "expires_at", "last_issued_at"] as const;
-const grantPageSize = 50;
 
 export function JWTGrants() {
   const { t } = useI18n();
   const queryClient = useQueryClient();
-  const { params, setFilters } = useListFilters();
+  const { params, setFilters, pagination } = useCredentialPagination();
   const search = params.get("search") ?? "";
   const status = params.get("status") ?? "all";
   const debouncedSearch = useDebouncedValue(search);
   const sort = readTableSort(params, grantSortKeys);
-  const rawOffset = Number(params.get("offset"));
-  const offset = Number.isSafeInteger(rawOffset) && rawOffset > 0 ? rawOffset : 0;
 
   function toggleSort(key: typeof grantSortKeys[number]) {
     const next = nextTableSort(sort, key);
@@ -55,10 +53,11 @@ export function JWTGrants() {
   const [editModelError, setEditModelError] = useState("");
   const [createCopyMessage, setCreateCopyMessage] = useState("");
   const [viewCopyMessage, setViewCopyMessage] = useState("");
+  const query = { search: debouncedSearch, status, offset: pagination.offset, limit: pagination.limit || "all", sort: sort?.key, dir: sort?.dir };
   const grants = useQuery({
-    queryKey: ["jwt-grants", debouncedSearch, status, sort, offset],
-    placeholderData: keepPreviousData,
-    queryFn: () => api.jwtGrants({ search: debouncedSearch, status, limit: grantPageSize, offset, sort: sort?.key, dir: sort?.dir }),
+    queryKey: ["jwt-grants", query],
+    placeholderData: pagination.limit ? keepPreviousData : undefined,
+    queryFn: ({ signal }) => api.jwtGrants(query, signal),
     refetchInterval: PAGE_REFETCH_INTERVAL_MS,
   });
   useListScroll(Boolean(grants.data));
@@ -270,14 +269,7 @@ export function JWTGrants() {
             </tbody>
           </table>
         </div>
-        {grants.data && <TablePagination
-          offset={offset}
-          limit={grantPageSize}
-          count={grants.data.items.length}
-          total={grants.data.total}
-          pending={grants.isFetching}
-          onPageChange={next => setFilters({ offset: next ? String(next) : null })}
-        />}
+        <TablePagination {...pagination} count={grants.data?.items.length ?? 0} total={grants.data?.total} pending={grants.isFetching || search !== debouncedSearch} />
       </section>
 
       {createOpen ? (

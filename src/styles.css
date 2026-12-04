@@ -497,6 +497,7 @@ td small,
 .employee-auth-identity > *, .employee-auth-policy-error { min-width: 0; overflow-wrap: anywhere; }
 .employee-auth-policy-error { flex-basis: 100%; }
 .employee-keys-pagination { display: flex; justify-content: flex-end; align-items: center; gap: 8px; padding: 12px; }
+.employee-keys-pagination:has(> select) { flex-wrap: wrap; }
 
 .topbar-actions {
   display: flex;

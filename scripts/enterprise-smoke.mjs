@@ -39,6 +39,9 @@ const sortKeys=Array.from({length:52},(_,index)=>({
  ...personal,id:`key_sort_${index}`,name:`sort-key-${index}`,source:'admin',key_prefix:'th_sort',created_at:'2026-11-11T00:00:00Z',
  request_quota:0,token_quota:0,used_requests:index,used_tokens:index*100,used_microcredits:String(index*1_000_000),
 }));
+const pagedKeys=Array.from({length:206},(_,index)=>({
+ ...sortKeys[0],id:`key_paged_${index}`,name:`paged-${index}`,status:index===205?'disabled':'active',
+}));
 const server=createServer(async(req,res)=>{
  const url=new URL(req.url,'http://localhost');
  const target=path.extname(url.pathname)?path.join(root,'dist',url.pathname):path.join(root,'dist/index.html');
@@ -99,6 +102,17 @@ try{
     const items=url.searchParams.get('sort')==='used_microcredits'&&url.searchParams.get('dir')==='desc'?[...sortKeys].reverse():sortKeys;
     data={items:items.slice(offset,offset+limit),total:items.length,offset,limit};
    }
+   if(['/admin/api-keys','/admin/employee-keys','/admin/jwt-grants'].includes(p)&&url.searchParams.get('search')==='paged'){
+    const offset=Number(url.searchParams.get('offset'));
+    const limit=url.searchParams.get('limit')==='all'?0:Number(url.searchParams.get('limit'));
+    const status=url.searchParams.get('status');
+    const items=pagedKeys.filter(key=>status==='all'||key.status===status).map(key=>{
+     if(p==='/admin/employee-keys')return {...key,source:'employee',employee_identity:{subject:key.name}};
+     if(p==='/admin/jwt-grants')return {...key,jti:key.id,issue_unlimited:true,issued_count:0};
+     return key;
+    });
+    data={items:limit?items.slice(offset,offset+limit):items,total:items.length,offset,limit};
+   }
    if(request.method()!=='GET'){const body=request.postData()?request.postDataJSON():{};writes.push({p,body});data={applied:body?.dry_run===false,preview:{before:null,after:body},audit_id:1};if(p==='/admin/mcp-tokens'&&request.method()==='POST')data={token:syntheticToken,record:{id:'mcp_new_demo',name:body.name,scopes:body.scopes,expires_at:'2030-12-01T00:00:00Z'}};}
    if(request.method()==='PATCH'&&p==='/admin/api-keys/'+employeeKey.id){
     employeeKey={...employeeKey,status:writes.at(-1).body.status};
@@ -131,6 +145,41 @@ try{
    assert.ok(await page.evaluate(()=>document.scrollingElement.scrollHeight<=innerHeight+1),`${role}${route} document must not scroll`);
    assert.equal(await page.locator('nav a').first().getAttribute('href'),role==='user'?'/organizations':'/');
    assert.equal(await page.locator('.nav-group').count(),role==='user'?4:5);
+   const isJWTList=route==='/grant-keys?tab=jwt-grants';
+   if((route==='/employee-keys'||route==='/grant-keys'||isJWTList)&&role==='super_admin'&&locale==='zh-CN'){
+    await page.goto(address+route+(isJWTList?'&':'?')+'search=paged&status=active');
+    const rows=page.locator('.credential-table tbody tr');
+    const pageSize=page.getByRole('combobox',{name:msg('Rows per page')});
+    const pageSizes=page.getByRole('listbox',{name:msg('Rows per page')});
+    const nextPage=page.getByRole('button',{name:msg('Next page'),exact:true});
+    await rows.getByText('paged-49',{exact:true}).waitFor();
+    assert.equal(await rows.count(),50);
+    await nextPage.click();
+    await rows.getByText('paged-99',{exact:true}).waitFor();
+    await pageSize.click();
+    await pageSizes.getByRole('option',{name:'100',exact:true}).click();
+    await rows.getByText('paged-0',{exact:true}).waitFor();
+    assert.equal(await rows.count(),100);
+    assert.equal(new URL(page.url()).searchParams.get('offset'),null);
+    await pageSize.click();
+    await pageSizes.getByRole('option',{name:msg('All'),exact:true}).click();
+    await rows.getByText('paged-204',{exact:true}).waitFor();
+    assert.equal(await rows.count(),205);
+    assert.equal(await nextPage.count(),0);
+    if(!isJWTList){
+     await page.getByRole('button',{name:msg('Select keys'),exact:true}).click();
+     await page.getByRole('checkbox',{name:msg('Select all matching keys'),exact:true}).check();
+     assert.equal(await rows.locator('input:checked').count(),205);
+     await page.getByRole('button',{name:msg('Batch settings'),exact:true}).click();
+     const dialog=page.getByRole('dialog');
+     await dialog.getByRole('checkbox',{name:'demo-model',exact:true}).check();
+     await dialog.getByRole('button',{name:msg('Preview changes'),exact:true}).click();
+     await dialog.getByRole('button',{name:msg('Confirm and apply'),exact:true}).waitFor();
+     assert.deepEqual(writes.at(-1).body.ids,pagedKeys.slice(0,205).map(key=>key.id));
+    }
+    await page.goto(address+route);
+    await page.locator('main section.page').waitFor();
+   }
    if(route==='/grant-keys'&&locale==='en-US'&&role==='super_admin'){
     await page.goto(address+'/grant-keys?search=sort-key&offset=50');
     await page.getByRole('link',{name:'sort-key-50',exact:true}).waitFor();

@@ -20,7 +20,8 @@ import { BatchKeyPolicyAction } from "../components/BatchKeyPolicy";
 import type { APIKey, EmployeePolicy } from "../lib/types";
 import { api } from "../lib/api";
 import { useI18n } from "../lib/i18n";
-import { useDebouncedValue, useListFilters } from "../lib/useListFilters";
+import { useDebouncedValue } from "../lib/useListFilters";
+import { useCredentialPagination } from "../lib/useCredentialPagination";
 import { useKeySelection } from "../lib/useKeySelection";
 import { PAGE_REFETCH_INTERVAL_MS } from "../lib/query";
 
@@ -33,11 +34,10 @@ export function EmployeeKeys() {
   const confirm = useConfirm();
   const [editingPolicy, setEditingPolicy] = useState<EmployeePolicy | null>(null);
   const [policySaved, setPolicySaved] = useState(false);
-  const { params, setFilters } = useListFilters();
+  const { params, setFilters, pagination } = useCredentialPagination();
   const from = `/employee-keys${params.size ? `?${params}` : ""}`;
   const search = params.get("search") ?? "";
   const status = params.get("status") ?? "all";
-  const offset = Math.max(0, Number.parseInt(params.get("offset") ?? "", 10) || 0);
   const sort = readTableSort(params, keySorts);
   const debouncedSearch = useDebouncedValue(search);
   const [now, setNow] = useState(Date.now);
@@ -46,14 +46,15 @@ export function EmployeeKeys() {
     return () => window.clearInterval(timer);
   }, []);
   const settings = useQuery({ queryKey: ["employee-auth"], queryFn: api.employeeAuth, refetchInterval: PAGE_REFETCH_INTERVAL_MS });
-  const query = { search: debouncedSearch, status, offset, limit: 50, sort: sort?.key, dir: sort?.dir };
+  const query = { search: debouncedSearch, status, offset: pagination.offset, limit: pagination.limit || "all", sort: sort?.key, dir: sort?.dir };
   const keys = useQuery({
     queryKey: ["employee-keys", query],
-    queryFn: () => api.employeeKeys(query),
-    placeholderData: keepPreviousData,
+    queryFn: ({ signal }) => api.employeeKeys(query, signal),
+    placeholderData: pagination.limit ? keepPreviousData : undefined,
     refetchInterval: PAGE_REFETCH_INTERVAL_MS,
   });
   const visibleKeys = keys.data?.items ?? [];
+  const selectionPending = keys.isPlaceholderData || search !== debouncedSearch;
   const { selecting, selectedKeys, allVisibleSelected, toggleSelectionMode, toggleSelection, toggleAllVisible } = useKeySelection(visibleKeys);
   const refreshing = settings.isFetching || keys.isFetching;
   usePageActions(<>
@@ -103,7 +104,7 @@ export function EmployeeKeys() {
       <div className="table-wrap credential-table-wrap data-table-scroll">
         <table className={`credential-table key-table employee-keys-table pinned-table${selecting ? " has-selection" : ""}`}>
           <thead><tr>
-            {selecting ? <th className="select-cell"><input aria-label={t("Select all")} checked={allVisibleSelected} disabled={keys.isPlaceholderData || !visibleKeys.length} onChange={toggleAllVisible} type="checkbox" /></th> : null}
+            {selecting ? <th className="select-cell"><input aria-label={t(pagination.limit ? "Select all keys on this page" : "Select all matching keys")} checked={allVisibleSelected} disabled={selectionPending || !visibleKeys.length} onChange={toggleAllVisible} type="checkbox" /></th> : null}
             <th className="credential-name-col">{t("Unique identifier")}</th><th className="credential-status-col">{t("Status")}</th><th className="key-models-col">{t("Models")}</th>
             <th className="key-period-col">{t("Period")}</th>
             <SortHeader className="numeric" sort={sort} sortKey="used_microcredits" onSort={toggleSort} title={t("Sort by cumulative usage")} hint={<span className="key-column-hint">Credits</span>}>{t("Spent")}</SortHeader>
@@ -120,7 +121,7 @@ export function EmployeeKeys() {
               const detail = `/employee-keys/${key.id}`;
               const active = key.status === "active" && !key.forced_expired;
               return <tr key={key.id}>
-                {selecting ? <td className="select-cell"><input aria-label={t("Select {name}", { name: identifier })} checked={selectedKeys.has(key.id)} disabled={keys.isPlaceholderData} onChange={() => toggleSelection(key)} type="checkbox" /></td> : null}
+                {selecting ? <td className="select-cell"><input aria-label={t("Select {name}", { name: identifier })} checked={selectedKeys.has(key.id)} disabled={selectionPending} onChange={() => toggleSelection(key)} type="checkbox" /></td> : null}
                 <td><Link className="table-link cell-ellipsis" title={identifier} to={detail} state={{ from }}>{identifier}</Link>{key.name !== key.employee_identity?.subject ? <small title={key.name}>{key.name}</small> : null}</td>
                 <td><StatusPill active={active} label={active ? "Active" : "Disabled"} />{keyHasWindowLimit(key, now) ? <span className="key-window-limited">{t("Window limited")}</span> : null}</td>
                 <td><CredentialModels models={key.allowed_models} /></td>
@@ -143,7 +144,7 @@ export function EmployeeKeys() {
           </tbody>
         </table>
       </div>
-      {keys.data || offset ? <TablePagination offset={offset} limit={50} count={keys.data?.items.length ?? 0} total={keys.data?.total} pending={keys.isFetching} onPageChange={next => setFilters({ offset: next ? String(next) : null })} alwaysShow /> : null}
+      <TablePagination {...pagination} count={visibleKeys.length} total={keys.data?.total} pending={keys.isFetching || selectionPending} />
     </section>
   </section>;
 }

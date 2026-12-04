@@ -82,6 +82,14 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   return decodeCreditsJSON(await response.text()) as T;
 }
 
+async function requestCredentialList<T>(path: string, query: RequestOptions["query"], signal?: AbortSignal) {
+  const result = await request<ListResponse<T>>(path, { query, signal });
+  if (query?.limit === "all" && result.total !== result.items.length) {
+    throw new Error("The server did not return all matching records.");
+  }
+  return result;
+}
+
 async function requestStream(path: string, body: unknown, signal?: AbortSignal): Promise<Response> {
   const response = await fetch(apiURL(path), {
     method: "POST",
@@ -112,12 +120,12 @@ export const api = {
     request<Overview>("/admin/overview", { query }),
   dashboard: (query: { range: string; bucket: string }) =>
     request<Overview>("/admin/dashboard", { query }),
-  apiKeys: (query?: Record<string, string | number | boolean | undefined>) =>
-    request<ListResponse<APIKey>>("/admin/api-keys", { query }),
+  apiKeys: (query?: RequestOptions["query"], signal?: AbortSignal) =>
+    requestCredentialList<APIKey>("/admin/api-keys", query, signal),
   managedPeople: () => request<ListResponse<APIKey>>("/admin/managed-people"),
   updateManagedPerson: (id: string, body: Partial<APIKey>) => request<APIKey>(`/admin/managed-people/${encodeURIComponent(id)}`, { method: "PATCH", body: encodeCreditsJSON(body) }),
-  employeeKeys: (query?: Record<string, string | number | boolean | undefined>) =>
-    request<ListResponse<APIKey>>("/admin/employee-keys", { query }),
+  employeeKeys: (query?: RequestOptions["query"], signal?: AbortSignal) =>
+    requestCredentialList<APIKey>("/admin/employee-keys", query, signal),
   updateEmployeeDefaults: (body: EmployeePolicy) => request<EmployeeAuthSettings>("/admin/employee-auth", { method: "PUT", body: encodeCreditsJSON(body) }),
   employeeAuth: () => request<EmployeeAuthSettings>("/admin/employee-auth"),
   apiKey: (id: string) => request<APIKey>(`/admin/api-keys/${id}`),
@@ -130,8 +138,8 @@ export const api = {
     request<APIKeyBatchResult>("/admin/api-keys/batch", { method: "POST", body: encodeCreditsJSON(body) }),
   batchKeyPolicy: (body: BatchKeyPolicyInput) =>
     request<BatchKeyPolicyResult>("/admin/api-keys/batch-policy", { method: "POST", body: encodeCreditsJSON(body) }),
-  jwtGrants: (query?: Record<string, string | number | boolean | undefined>) =>
-    request<ListResponse<JWTGrant>>("/admin/jwt-grants", { query }),
+  jwtGrants: (query?: RequestOptions["query"], signal?: AbortSignal) =>
+    requestCredentialList<JWTGrant>("/admin/jwt-grants", query, signal),
   jwtGrant: (jti: string) => request<JWTGrant>(`/admin/jwt-grants/${jti}`),
   createJWTGrant: (body: { name: string; description?: string; issue_quota: number; request_quota: number; token_quota: number; quota_microcredits?: number; allowed_models: string[]; rate_limits?: RateLimit[] }) =>
     request<JWTGrant & { jwt: string }>("/admin/jwt-grants", { method: "POST", body: encodeCreditsJSON(body) }),

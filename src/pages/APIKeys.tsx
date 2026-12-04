@@ -1,5 +1,6 @@
 import { Select } from "../components/ThemedControls";
-import { useListFilters, useDebouncedValue } from "../lib/useListFilters";
+import { useDebouncedValue } from "../lib/useListFilters";
+import { useCredentialPagination } from "../lib/useCredentialPagination";
 import { useListScroll } from "../lib/useListScroll";
 import { useKeySelection } from "../lib/useKeySelection";
 import { useConfirm } from "../components/ConfirmProvider";
@@ -32,7 +33,6 @@ import { PAGE_REFETCH_INTERVAL_MS } from "../lib/query";
 import type { APIKey } from "../lib/types";
 
 const keySorts = ["used_requests", "used_tokens", "used_microcredits", "last_used_at"] as const;
-const pageSize = 50;
 
 export function APIKeys() {
   const { t } = useI18n();
@@ -43,13 +43,12 @@ export function APIKeys() {
     const timer = window.setInterval(() => setNow(Date.now()), 15_000);
     return () => window.clearInterval(timer);
   }, []);
-  const { params, setFilters } = useListFilters();
+  const { params, setFilters, pagination } = useCredentialPagination();
   const confirm = useConfirm();
   const search = params.get("search") ?? "";
   const status = params.get("status") ?? "all";
   const source = params.get("source") ?? "all";
   const issuerJTI = params.get("issuer_jti") ?? "";
-  const offset = Math.max(0, Number.parseInt(params.get("offset") ?? "", 10) || 0);
   const [createOpen, setCreateOpen] = useState(false);
   const [copySource, setCopySource] = useState<APIKey | null>(null);
   const [createdKey, setCreatedKey] = useState("");
@@ -58,14 +57,15 @@ export function APIKeys() {
   const sort = readTableSort(params, keySorts, "asc");
   const debouncedSearch = useDebouncedValue(search);
   const debouncedIssuer = useDebouncedValue(issuerJTI);
-  const query = { search: debouncedSearch, status, source, issuer_jti: debouncedIssuer, offset, limit: pageSize, sort: sort?.key, dir: sort?.dir };
+  const query = { search: debouncedSearch, status, source, issuer_jti: debouncedIssuer, offset: pagination.offset, limit: pagination.limit || "all", sort: sort?.key, dir: sort?.dir };
   const keys = useQuery({
     queryKey: ["api-keys", query],
-    placeholderData: keepPreviousData,
-    queryFn: () => api.apiKeys(query),
+    placeholderData: pagination.limit ? keepPreviousData : undefined,
+    queryFn: ({ signal }) => api.apiKeys(query, signal),
     refetchInterval: PAGE_REFETCH_INTERVAL_MS,
   });
   const visibleKeys = keys.data?.items ?? [];
+  const selectionPending = keys.isPlaceholderData || search !== debouncedSearch || issuerJTI !== debouncedIssuer;
   const { selecting, selectedKeys, allVisibleSelected, clearSelection, toggleSelectionMode, toggleSelection, toggleAllVisible } = useKeySelection(visibleKeys);
   useListScroll(Boolean(keys.data));
   const providers = useQuery({
@@ -215,7 +215,7 @@ export function APIKeys() {
               <tr>
                 {selecting ? (
                   <th className="select-cell">
-                    <input aria-label={t("Select all")} checked={allVisibleSelected} disabled={keys.isPlaceholderData} onChange={toggleAllVisible} type="checkbox" />
+                    <input aria-label={t(pagination.limit ? "Select all keys on this page" : "Select all matching keys")} checked={allVisibleSelected} disabled={selectionPending || !visibleKeys.length} onChange={toggleAllVisible} type="checkbox" />
                   </th>
                 ) : null}
                 <th className="credential-name-col">{t("Name")}</th>
@@ -237,7 +237,7 @@ export function APIKeys() {
                 <tr key={key.id}>
                   {selecting ? (
                     <td className="select-cell">
-                      <input aria-label={t("Select {name}", { name: key.name })} checked={selectedKeys.has(key.id)} onChange={() => toggleSelection(key)} type="checkbox" />
+                      <input aria-label={t("Select {name}", { name: key.name })} checked={selectedKeys.has(key.id)} disabled={selectionPending} onChange={() => toggleSelection(key)} type="checkbox" />
                     </td>
                   ) : null}
                   <td>
@@ -279,7 +279,7 @@ export function APIKeys() {
             </tbody>
           </table>
         </div>
-        {keys.data || offset ? <TablePagination offset={offset} limit={pageSize} count={visibleKeys.length} total={keys.data?.total} pending={keys.isFetching} onPageChange={next => setFilters({ offset: next ? String(next) : null })} /> : null}
+        <TablePagination {...pagination} count={visibleKeys.length} total={keys.data?.total} pending={keys.isFetching || selectionPending} />
       </section>
 
       {createOpen ? (
