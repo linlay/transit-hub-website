@@ -9,13 +9,15 @@ DIST_SOURCE="$TMP_DIR/dist"
 HTML_ROOT="$TMP_DIR/html"
 NGINX_CONF="$TMP_DIR/nginx/default.conf"
 
-check_gemini_location() {
+check_model_api_locations() {
   prefix="$1"
   upstream="$2"
-  sed -n "\|location ${prefix}/v1beta/ {|,\|^    }|p" "$NGINX_CONF" > "$TMP_DIR/gemini-location"
-  grep -F "proxy_pass $upstream/v1beta/;" "$TMP_DIR/gemini-location" >/dev/null
-  grep -F 'proxy_buffering off;' "$TMP_DIR/gemini-location" >/dev/null
-  grep -F 'proxy_read_timeout 3600s;' "$TMP_DIR/gemini-location" >/dev/null
+  for version in v1beta v2; do
+    sed -n "\|location ${prefix}/${version}/ {|,\|^    }|p" "$NGINX_CONF" > "$TMP_DIR/model-api-location"
+    grep -F "proxy_pass $upstream/$version/;" "$TMP_DIR/model-api-location" >/dev/null
+    grep -F 'proxy_buffering off;' "$TMP_DIR/model-api-location" >/dev/null
+    grep -F 'proxy_read_timeout 3600s;' "$TMP_DIR/model-api-location" >/dev/null
+  done
 }
 
 mkdir -p "$DIST_SOURCE/assets"
@@ -57,7 +59,7 @@ grep -F 'proxy_pass http://transit-hub:8080/minimax/;' "$NGINX_CONF" >/dev/null
 grep -F 'location /gateway/admin/' "$NGINX_CONF" >/dev/null
 grep -F 'try_files $uri $uri/ /transit-hub/index.html;' "$NGINX_CONF" >/dev/null
 grep -F 'proxy_pass http://transit-hub:8080/admin/;' "$NGINX_CONF" >/dev/null
-check_gemini_location /gateway http://transit-hub:8080
+check_model_api_locations /gateway http://transit-hub:8080
 
 rm -rf "$HTML_ROOT" "$NGINX_CONF"
 
@@ -83,7 +85,7 @@ grep -F 'location /admin/' "$NGINX_CONF" >/dev/null
 grep -F 'location = /mcp' "$NGINX_CONF" >/dev/null
 grep -F 'proxy_buffering off;' "$NGINX_CONF" >/dev/null
 grep -F 'proxy_pass http://transit-hub-server:80/admin/;' "$NGINX_CONF" >/dev/null
-check_gemini_location '' http://transit-hub-server:80
+check_model_api_locations '' http://transit-hub-server:80
 grep -F 'try_files $uri $uri/ /index.html;' "$NGINX_CONF" >/dev/null
 
 rm -rf "$HTML_ROOT" "$NGINX_CONF"
@@ -117,6 +119,6 @@ grep -F 'location /minimax/' "$NGINX_CONF" >/dev/null
 grep -F 'location /admin/' "$NGINX_CONF" >/dev/null
 grep -F 'location = /mcp' "$NGINX_CONF" >/dev/null
 grep -F 'proxy_buffering off;' "$NGINX_CONF" >/dev/null
-check_gemini_location '' http://transit-hub:8080
+check_model_api_locations '' http://transit-hub:8080
 
 printf 'prepare-nginx runtime base path test passed\n'

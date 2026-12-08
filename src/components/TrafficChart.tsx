@@ -3,6 +3,7 @@ import { Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, T
 import { compactNumber, compactTokenCount, integer } from "../lib/format";
 import { useI18n } from "../lib/i18n";
 import type { TrafficBucket } from "../lib/types";
+import { useChartLayout } from "./chartLayout";
 
 const MAX_MODEL_SERIES = 8;
 const OTHER_MODELS_COLOR = "#64748b";
@@ -29,16 +30,23 @@ type TrafficChartRow = {
 
 export function TrafficChart({ items, animate = true, rightAxisWidth }: TrafficChartProps) {
   const { t } = useI18n();
+  const layout = useChartLayout();
   const { data, modelSeries } = buildChartData(items, t("Other models"), t("Unknown model"), t("Requests"));
 
   return (
     <div className="chart" role="img" aria-label={t("Requests by model and total tokens")}>
       <ResponsiveContainer width="100%" height="100%">
-        <ComposedChart data={data}>
+        <ComposedChart data={data} margin={layout.margin}>
           <CartesianGrid strokeDasharray="3 3" vertical={false} />
-          <XAxis dataKey="bucket" tickLine={false} axisLine={false} />
-          <YAxis yAxisId="requests" tickFormatter={compactNumber} tickLine={false} axisLine={false} />
-          <YAxis yAxisId="tokens" orientation="right" width={rightAxisWidth} tickFormatter={compactTokenCount} tickLine={false} axisLine={false} />
+          <XAxis {...layout.xAxis} dataKey="bucket" />
+          <YAxis {...layout.yAxis} yAxisId="requests" tickFormatter={compactNumber} />
+          <YAxis
+            {...layout.yAxis}
+            yAxisId="tokens"
+            orientation="right"
+            width={layout.yAxis.width ?? rightAxisWidth}
+            tickFormatter={compactTokenCount}
+          />
           <Tooltip
             content={({ active, label }) => (
               <TrafficTooltip active={active} item={items.find((item) => item.bucket === String(label))} modelSeries={modelSeries} />

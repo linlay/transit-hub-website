@@ -4,6 +4,7 @@ import { Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, T
 import { compactNumber, compactTokenCount, integer, MICRO_PER_CREDIT, percent } from "../lib/format";
 import { useI18n } from "../lib/i18n";
 import type { TrafficBucket, TrafficRanking } from "../lib/types";
+import { useChartLayout } from "./chartLayout";
 
 type RankingMetric = "requests" | "total_tokens" | "charged_microcredits";
 export function TrafficRankingChart({ title, rows, onSelect }: { title: string; rows: TrafficRanking[]; onSelect: (id: string) => void }) {
@@ -30,17 +31,31 @@ export function TrafficRankingChart({ title, rows, onSelect }: { title: string; 
 
 export function TrafficMetricsChart({ items, kind }: { items: TrafficBucket[]; kind: "tokens" | "quality" }) {
   const { t, locale } = useI18n();
+  const layout = useChartLayout();
   const tokens = kind === "tokens";
   const data = items.map((item) => ({ ...item, error_rate: item.requests ? item.error_requests / item.requests : 0 }));
   return <section className="panel">
     <div className="panel-heading"><h2>{t(tokens ? "Tokens and cache" : "Request quality")}</h2></div>
     <div className="chart" role="img" aria-label={t(tokens ? "Tokens and cache" : "Request quality")}>
       <ResponsiveContainer width="100%" height="100%">
-        <ComposedChart data={data}>
+        <ComposedChart data={data} margin={layout.margin}>
           <CartesianGrid strokeDasharray="3 3" vertical={false} />
-          <XAxis dataKey="bucket" tickLine={false} axisLine={false} />
-          <YAxis yAxisId="left" tickFormatter={tokens ? compactTokenCount : percent} domain={tokens ? [0, "auto"] : [0, 1]} tickLine={false} axisLine={false} />
-          <YAxis yAxisId="right" orientation="right" tickFormatter={tokens ? percent : compactNumber} domain={tokens ? [0, 1] : [0, "auto"]} tickLine={false} axisLine={false} />
+          <XAxis {...layout.xAxis} dataKey="bucket" />
+          <YAxis
+            {...layout.yAxis}
+            yAxisId="left"
+            width={tokens ? layout.yAxis.width : layout.percentAxisWidth}
+            tickFormatter={tokens ? compactTokenCount : percent}
+            domain={tokens ? [0, "auto"] : [0, 1]}
+          />
+          <YAxis
+            {...layout.yAxis}
+            yAxisId="right"
+            orientation="right"
+            width={tokens ? layout.percentAxisWidth : layout.yAxis.width}
+            tickFormatter={tokens ? percent : compactNumber}
+            domain={tokens ? [0, 1] : [0, "auto"]}
+          />
           <Tooltip formatter={(value: number, name: string, entry) => [entry.dataKey === "cache_hit_rate" || entry.dataKey === "error_rate" ? new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 2 }).format(value) : entry.dataKey === "average_latency_ms" ? `${integer(Math.round(value))} ms` : integer(value), name]} />
           <Legend />
           {tokens ? <>

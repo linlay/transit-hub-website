@@ -694,6 +694,13 @@ td small,
   height: 240px;
 }
 
+@media (max-width: 760px) {
+  .chart .recharts-legend-item {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+}
+
 .table-wrap {
   max-width: 100%;
   overflow-x: auto;
@@ -2423,6 +2430,9 @@ td small {
 .traffic-ranking-bar { height: 12px; border-radius: 4px; background: var(--color-control-soft); overflow: hidden; }
 .traffic-ranking-bar > span { display: block; height: 100%; background: #0a84ff; }
 @media (max-width: 1200px) { .traffic-charts-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) {
+  .traffic-ranking-row { grid-template-columns: minmax(0, 1.2fr) minmax(24px, 1fr) auto; gap: 8px; }
+}
 @media (max-width: 640px) { .traffic-filter-grid > select, .traffic-filter-grid > .traffic-filter-select { flex: 1 1 calc(50% - 8px); width: 0; } .traffic-custom-dates > label { width: 100%; } .traffic-filter-select:nth-child(2) .traffic-filter-popover { left: auto; right: 0; } }
 
 .traffic-page .metrics-grid { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }

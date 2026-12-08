@@ -1,6 +1,29 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 
+async function checkMobileChartAxes(page, expectedCharts, description) {
+  const gridLine = '.recharts-cartesian-grid-horizontal line:first-child';
+  await page.waitForFunction(({ gridLine, expectedCharts }) =>
+    document.querySelectorAll(`.chart ${gridLine}`).length === expectedCharts, { gridLine, expectedCharts });
+  const charts = await page.locator('.chart').evaluateAll((elements, gridLine) => elements.map(chart => {
+    const box = chart.getBoundingClientRect();
+    const plot = chart.querySelector(gridLine).getBoundingClientRect();
+    const ticks = [...chart.querySelectorAll('.recharts-cartesian-axis-tick-value')];
+    return {
+      left: plot.left - box.left,
+      right: box.right - plot.right,
+      clipped: ticks.filter(tick => {
+        const label = tick.getBoundingClientRect();
+        return label.left < box.left - 1 || label.right > box.right + 1;
+      }).map(tick => tick.textContent),
+    };
+  }), gridLine);
+  for (const { left, right, clipped } of charts) {
+    assert.ok(left <= 51 && right <= 51, `${description}: chart gutters are ${left}px and ${right}px`);
+    assert.deepEqual(clipped, [], `${description}: axis labels fit within the chart`);
+  }
+}
+
 export async function checkCompactUI(page, address, output, locale, msg) {
   await page.setViewportSize({width:1280,height:900});
   await page.goto(address+'/audit-logs');
@@ -38,6 +61,10 @@ export async function checkCompactUI(page, address, output, locale, msg) {
   for (const width of [320, 390, 760, 1024, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     console.log(`Compact matrix ${locale} ${width}`);
+    if (width <= 760) {
+      await page.goto(address + '/');
+      await checkMobileChartAxes(page, 2, `${locale} ${width}px dashboard`);
+    }
     for (const theme of ['light', 'dark']) {
       await page.evaluate(theme => { localStorage.setItem('transit-hub.theme', theme); document.documentElement.dataset.theme = theme; }, theme);
       for (const route of ['/employee-keys', '/traffic', '/users', '/directory', '/pricing', '/ledger', '/audit-logs', '/request-trace', '/mcp-access']) {
@@ -46,6 +73,7 @@ export async function checkCompactUI(page, address, output, locale, msg) {
         await page.evaluate(theme => document.documentElement.dataset.theme = theme, theme);
         assert.equal(await page.evaluate(() => document.body.scrollWidth > innerWidth + 2), false, `${width} ${theme} ${route} overflow`);
         assert.ok(await page.evaluate(() => document.scrollingElement.scrollHeight <= innerHeight + 1), `${width} ${route} document scroll`);
+        if (route === '/traffic' && width <= 760) await checkMobileChartAxes(page, 4, `${locale} ${width}px ${theme} traffic`);
         if(route==='/request-trace'){
           const details=page.getByRole('button',{name:msg('View details'),exact:true}).first();
           await details.waitFor();

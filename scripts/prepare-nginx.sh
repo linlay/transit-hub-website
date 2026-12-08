@@ -137,7 +137,7 @@ EOF
 
 write_model_api_locations() {
   prefix="$1"
-  for version in v1 v1beta; do
+  for version in v1 v1beta v2; do
     cat <<EOF
     location ${prefix}/${version}/ {
         proxy_pass ${TRANSIT_HUB_UPSTREAM}/${version}/;
