@@ -3,6 +3,7 @@ import type { AdminModel } from "./types";
 
 export function modelGatewayURL(model: AdminModel): string {
   if (!model.gateway_path) return "";
+  if (model.protocol === "dashscope_asr") return new URL(`${runtimeAPIBaseURL()}${model.gateway_path}`, location.origin).href.replace(/^http/, "ws");
   return `${runtimeAPIBaseURL()}${model.gateway_path}${model.protocol === "gemini" ? "?alt=sse" : ""}`;
 }
 

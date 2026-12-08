@@ -90,6 +90,7 @@ export function Models() {
               <option value="anthropic">Anthropic</option>
               <option value="gemini">Gemini</option>
               <option value="dashscope_tts">DashScope TTS</option>
+              <option value="dashscope_asr">DashScope ASR</option>
               <option value="minimax_tts">MiniMax TTS</option>
             </Select>
             <Select aria-label={t("Filter by model type")} value={type} onChange={(event) => setFilter("type", event.target.value)}>
@@ -97,6 +98,7 @@ export function Models() {
               <option value="chat">{t("Chat")}</option>
               <option value="embedding">{t("Embedding")}</option>
               <option value="image-generation">{t("Image generation")}</option>
+              <option value="asr">{t("Speech recognition")}</option>
               <option value="tts">{t("Speech synthesis")}</option>
             </Select>
             <Select aria-label={t("Filter by provider")} value={provider} onChange={(event) => setFilter("provider", event.target.value)}>

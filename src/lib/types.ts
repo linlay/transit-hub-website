@@ -200,6 +200,7 @@ export type RequestLog = {
  budget_owner?: {type:string;id:string};
   gateway_request_id?: string;
   characters?: number;
+  audio_seconds?: number | null;
   upstream_request_id?: string;
   usage_source?: UsageSource | "";
  billing_status?: string;
@@ -267,8 +268,9 @@ export type APISession = {
 
 export type PriceBilling = {
  token_tiers?: Array<{above_input_tokens: number; input_microcredits_per_1m_tokens: number; output_microcredits_per_1m_tokens: number; input_cache_hit_microcredits_per_1m_tokens?: number | null}>;
- mode: "tokens" | "image" | "characters" | "free";
+ mode: "tokens" | "image" | "characters" | "audio_seconds" | "free";
  microcredits_per_10k_characters?: number | null;
+ microcredits_per_audio_second?: string | null;
  cache_write_microcredits_per_1m_tokens?: number | null;
  image_prices?: Array<{size: string; quality: string; charged_microcredits: number}>;
 };

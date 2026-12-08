@@ -41,13 +41,14 @@ export function TrafficLogsDialog({ query, timezone, onClose }: { query: Record<
       <SortHeader sort={sort} sortKey="latency_ms" onSort={sortLogs}>{t("Latency")}</SortHeader>
       <SortHeader sort={sort} sortKey="total_tokens" onSort={sortLogs}>{t("Tokens")}</SortHeader>
       <th>{t("Characters")}</th>
+      <th>{t("Audio seconds")}</th>
       <SortHeader sort={sort} sortKey="charged_microcredits" onSort={sortLogs}>{t("Spend (Credits)")}</SortHeader>
     </tr></thead>
       <tbody>
-        {logs.isPending || logs.error || !logs.data?.items.length ? <tr><td colSpan={12}>{t(logs.isPending ? "Loading logs..." : logs.error ? "Unable to load logs" : "No requests yet.")}</td></tr> : null}
+        {logs.isPending || logs.error || !logs.data?.items.length ? <tr><td colSpan={13}>{t(logs.isPending ? "Loading logs..." : logs.error ? "Unable to load logs" : "No requests yet.")}</td></tr> : null}
         {(logs.data?.items ?? []).map((log) => <tr key={log.id}>
           <td>{new Intl.DateTimeFormat(locale, { timeZone: timezone, month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" }).format(new Date(log.created_at))}</td>
-          <td title={log.api_key_id}>{log.api_key_name || log.api_key_id}</td><td>{log.public_model}</td><td>{log.provider}</td><td>{log.attempt_count??1}{log.fallback_used?t("· Fallback used"):""}</td><td>{log.gateway_request_id?<button className="inline-link" onClick={()=>setSelected(log.gateway_request_id??"")}>{log.gateway_request_id}</button>:"—"}</td><td><code>{log.upstream_request_id || "—"}</code></td><td>{log.status_code}{log.error_type ? <small>{log.error_type}</small> : null}</td><td>{integer(log.latency_ms)} ms</td><td>{integer(log.total_tokens)}</td><td>{log.protocol.endsWith("_tts") ? integer(log.characters ?? 0) : "—"}</td><td>{creditAmount(log.charged_microcredits, 0)}</td>
+          <td title={log.api_key_id}>{log.api_key_name || log.api_key_id}</td><td>{log.public_model}</td><td>{log.provider}</td><td>{log.attempt_count??1}{log.fallback_used?t("· Fallback used"):""}</td><td>{log.gateway_request_id?<button className="inline-link" onClick={()=>setSelected(log.gateway_request_id??"")}>{log.gateway_request_id}</button>:"—"}</td><td><code>{log.upstream_request_id || "—"}</code></td><td>{log.status_code}{log.error_type ? <small>{log.error_type}</small> : null}</td><td>{integer(log.latency_ms)} ms</td><td>{integer(log.total_tokens)}</td><td>{log.protocol.endsWith("_tts") ? integer(log.characters ?? 0) : "—"}</td><td>{log.audio_seconds == null ? "—" : integer(log.audio_seconds)}</td><td>{creditAmount(log.charged_microcredits, 0)}</td>
         </tr>)}
       </tbody></table></div>
     {selected && <section className="panel"><h3>{t("Request details")}</h3><button onClick={()=>setSelected("")}>{t("Collapse")}</button>{trace.isPending ? <p>{t("Loading...")}</p>:trace.error?<p role="alert">{trace.error.message}</p>:<pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{JSON.stringify(trace.data,null,2)}</pre>}</section>}

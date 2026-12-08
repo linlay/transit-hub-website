@@ -31,7 +31,7 @@ const labels: Record<string, string> = {
   committed: "Committed", retried: "Retried", final_failure: "Final failure", console: "Console", api: "API",
   mcp: "MCP", system: "System", domestic: "Domestic", overseas: "Overseas", unspecified: "Unspecified",
   open: "Circuit open", closed: "Circuit closed", "half-open": "Half-open", tokens: "Per token",
-  image: "Per image", characters: "Per character", chat: "Chat", embedding: "Embedding",
+  image: "Per image", characters: "Per character", audio_seconds: "Per audio second", asr: "Speech recognition", chat: "Chat", embedding: "Embedding",
   "image-generation": "Image generation", tts: "Speech synthesis", day: "Date", principal: "Principal",
   model: "Model", provider: "Provider", owner: "Budget owner", org: "Organization management", member: "Member",
   tools: "Tools", vision: "Vision", reasoning: "Reasoning", json_schema: "Structured output", streaming: "Streaming",

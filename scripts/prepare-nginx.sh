@@ -162,6 +162,9 @@ write_provider_locations() {
         proxy_pass ${TRANSIT_HUB_UPSTREAM}/${provider}/;
 EOF
     write_proxy_headers
+    if [ "$provider" = bailian ]; then
+      write_upgrade_headers
+    fi
     cat <<'EOF'
         proxy_buffering off;
         proxy_read_timeout 3600s;

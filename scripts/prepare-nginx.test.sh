@@ -55,6 +55,9 @@ grep -F 'apiBaseUrl: "/gateway"' "$HTML_ROOT/transit-hub/runtime-config.js" >/de
 grep -F 'location /gateway/bailian/' "$NGINX_CONF" >/dev/null
 grep -F 'location /gateway/minimax/' "$NGINX_CONF" >/dev/null
 grep -F 'proxy_pass http://transit-hub:8080/bailian/;' "$NGINX_CONF" >/dev/null
+sed -n '\|location /gateway/bailian/ {|,/^    }/p' "$NGINX_CONF" > "$NGINX_CONF.asr-location"
+grep -F 'proxy_set_header Upgrade $http_upgrade;' "$NGINX_CONF.asr-location" >/dev/null
+grep -F 'proxy_set_header Connection $connection_upgrade;' "$NGINX_CONF.asr-location" >/dev/null
 grep -F 'proxy_pass http://transit-hub:8080/minimax/;' "$NGINX_CONF" >/dev/null
 grep -F 'location /gateway/admin/' "$NGINX_CONF" >/dev/null
 grep -F 'try_files $uri $uri/ /transit-hub/index.html;' "$NGINX_CONF" >/dev/null

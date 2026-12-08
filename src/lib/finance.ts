@@ -1,7 +1,7 @@
 import { credits, microcredits, type Row } from "./enterprise";
-export type BillingMode = "tokens" | "image" | "characters" | "free";
+export type BillingMode = "tokens" | "image" | "characters" | "audio_seconds" | "free";
 export type PriceDraft = {
- mode: BillingMode; input: string; output: string; cacheHit: string; cacheWrite: string; characters: string;
+ mode: BillingMode; input: string; output: string; cacheHit: string; cacheWrite: string; characters: string; audioSeconds: string;
  images: { size: string; quality: string; amount: string }[];
  tiers: { threshold: string; input: string; output: string; cacheHit: string }[];
 };
@@ -16,6 +16,7 @@ export function priceDraft(price?: Row, upstream=false): PriceDraft {
  output:amountInput(upstream?billing.output_micros_per_1m:price?.output_microcredits_per_1m_tokens ?? price?.output_microcredits_per_1m),
  cacheHit:amountInput(upstream?billing.cache_hit_micros_per_1m:price?.input_cache_hit_microcredits_per_1m_tokens ?? price?.input_cache_hit_microcredits_per_1m),
  cacheWrite:amountInput(billing.cache_write_microcredits_per_1m_tokens),characters:amountInput(billing.microcredits_per_10k_characters),
+ audioSeconds:amountInput(billing.microcredits_per_audio_second),
  images:((billing.image_prices as Row[]|undefined)??[]).map(row=>({size:String(row.size??""),quality:String(row.quality??""),amount:amountInput(row.charged_microcredits)})),
  tiers:((billing.token_tiers as Row[]|undefined)??[]).map(row=>({threshold:String(row.above_input_tokens),input:amountInput(row.input_microcredits_per_1m_tokens),output:amountInput(row.output_microcredits_per_1m_tokens),cacheHit:amountInput(row.input_cache_hit_microcredits_per_1m_tokens)})) };
 }
@@ -28,6 +29,7 @@ export function pricePayload(draft: PriceDraft, upstream=false): Row {
   const thresholds=new Set<number>();billing.token_tiers=draft.tiers.map(tier=>{const threshold=Number(tier.threshold);if(!Number.isSafeInteger(threshold)||threshold<1||thresholds.has(threshold))throw new Error("Tier thresholds must be unique positive integers");thresholds.add(threshold);return {above_input_tokens:threshold,input_microcredits_per_1m_tokens:positiveAmount(tier.input),output_microcredits_per_1m_tokens:positiveAmount(tier.output),input_cache_hit_microcredits_per_1m_tokens:tier.cacheHit.trim()?positiveAmount(tier.cacheHit):null};}).sort((a,b)=>a.above_input_tokens-b.above_input_tokens);
  }
  if(draft.mode==="characters")billing.microcredits_per_10k_characters=positiveAmount(draft.characters,true);
+ if(draft.mode==="audio_seconds")billing.microcredits_per_audio_second=positiveAmount(draft.audioSeconds,true);
  if(draft.mode==="image"){
   if(!draft.images.length)throw new Error("At least one image rule is required");
   billing.image_prices=draft.images.map(rule=>({size:rule.size.trim(),quality:rule.quality.trim(),charged_microcredits:positiveAmount(rule.amount,true)}));

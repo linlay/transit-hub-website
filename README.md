@@ -229,3 +229,8 @@ npm run test:enterprise-ui
 本地合成预览可在构建后运行 `node scripts/finance-preview.mjs`，通过 `http://127.0.0.1:4178/pricing` 查看；示例数据和预览内的写入只保存在进程内，不连接任何网关。
 
 审计与集成采用列表浏览和任务对话框：`AuditLogs.tsx` 按日期、组织、来源、结果和关键字筛选，使用游标翻页；详情显示操作前后字段变化和脱敏值。`RequestTrace.tsx` 先展示近期请求，也支持 `?request_id=...` 直接定位；详情显示路由候选、固定路由、会话亲和与逐次尝试时间线。`MCPAccess.tsx` 展示个人令牌的可用／过期／撤销状态，创建、连接指南和撤销均在对话框操作，权限选项来自服务端 `available_scopes`。新令牌默认遮挡，仅创建成功时可复制；关闭即清理页面状态，不写入 URL、浏览器存储或查询缓存。`integration-fixtures.mjs` 提供隔离的审计、追踪和令牌示例，沿用本地合成预览服务可查看这三个页面。
+
+
+## 百炼实时听写代理
+
+Vite 开发代理和生产 Nginx 会转发 `/bailian/api-ws/v1/inference` 的 WebSocket Upgrade。支持站点根路径、API 子路径及外层 Ingress 重写。生产外层代理需保留 Upgrade 与 Connection，且其 WebSocket 超时要覆盖单轮听写。管理后台 Pricing 可维护 `dashscope_asr` 的按秒价格与显式免费，日志显示供应商实报秒数。

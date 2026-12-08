@@ -52,7 +52,7 @@ export default defineConfig(({ mode }) => {
           rewrite: rewriteProxyPath,
         },
         ...Object.fromEntries(["/bailian", "/minimax", "/mcp"].map(path => [proxyPath(path), {
-          target: devProxyTarget, changeOrigin: true, rewrite: rewriteProxyPath, timeout: 600000, proxyTimeout: 600000,
+          target: devProxyTarget, changeOrigin: true, ws: path === "/bailian", rewrite: rewriteProxyPath, timeout: 600000, proxyTimeout: 600000,
         }])),
         ...Object.fromEntries(["/v1", "/v1beta", "/v2"].map(path => [proxyPath(path), {
           target: devProxyTarget, changeOrigin: true, rewrite: rewriteProxyPath,

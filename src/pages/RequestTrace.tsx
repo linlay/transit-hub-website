@@ -37,11 +37,12 @@ const traceEndpoints: Record<string, [label: string, path: string]> = {
  openai_image_generations: ["Image", "/v1/images/generations"],
  openai_image_edits: ["Edit", "/v1/images/edits"],
  openai_image_variations: ["Variant", "/v1/images/variations"],
+ dashscope_asr: ["ASR", "/bailian/api-ws/v1/inference"],
  dashscope_tts: ["TTS", "/bailian/v1/services/aigc/multimodal-generation/generation"],
  minimax_tts: ["TTS", "/minimax/v1/t2a_v2"],
 };
 const traceProtocolLabels: Record<string, string> = {
- openai: "OpenAI", anthropic: "Anthropic", gemini: "Gemini", dashscope_tts: "TTS", minimax_tts: "TTS",
+ openai: "OpenAI", anthropic: "Anthropic", gemini: "Gemini", dashscope_tts: "TTS", minimax_tts: "TTS", dashscope_asr: "ASR",
 };
 
 function firstDay(){const day=new Date();day.setDate(day.getDate()-6);return localDay(day);}
@@ -236,7 +237,7 @@ function RequestTraceDialog({requestID,onClose,onSearchMember}:{requestID:string
    </details>}
   </div>
  </section>
- <dl className="trace-facts">{[['Model',String(logical.public_model??decision.model??'—')],['Member',String(logical.api_key_name??auth.principal_name??'—')],['Time',fullDate(logical.started_at??logical.created_at,locale)],['Channel',String(logical.provider||'—')],['Latency',millis(logical.latency_ms)],['First byte',millis(logical.ttft_ms)],['Spend (Credits)',logical.charged_microcredits!=null?`${credits(logical.charged_microcredits)} Credits`:'—'],['Billing status',t(enterpriseValueLabel(logical.billing_status))]].map(([label,value])=><div key={label}><dt>{t(label)}</dt><dd>{value}</dd></div>)}</dl>
+ <dl className="trace-facts">{[['Model',String(logical.public_model??decision.model??'—')],['Member',String(logical.api_key_name??auth.principal_name??'—')],['Time',fullDate(logical.started_at??logical.created_at,locale)],['Channel',String(logical.provider||'—')],['Latency',millis(logical.latency_ms)],...(logical.protocol==='dashscope_asr'?[['Audio seconds',String(logical.audio_seconds??'—')]]:[]),['First byte',millis(logical.ttft_ms)],['Spend (Credits)',logical.charged_microcredits!=null?`${credits(logical.charged_microcredits)} Credits`:'—'],['Billing status',t(enterpriseValueLabel(logical.billing_status))]].map(([label,value])=><div key={label}><dt>{t(label)}</dt><dd>{value}</dd></div>)}</dl>
  {Boolean(logical.error_type)&&<p className="error-text">{t('Request error')}: <RecordValue value={logical.error_type}/></p>}
  <details className="trace-section"><summary>{t('Routing decision')} <span>{candidates.length}</span></summary><div className="route-current"><span>{t('Pinned route')}: {pin.provider?`${pin.provider} / ${pin.pool??'—'}`:t('None')}</span><span>{t('Session affinity')}: {routing.affinity?String(routing.affinity):t('None')}</span></div>
  {candidates.length>0?<div className="table-wrap"><table><thead><tr><th>{t('Channel')}</th><th>{t('Account pool')}</th><th>{t('Priority')}</th><th>{t('Data region')}</th><th>{t('Eligibility')}</th></tr></thead><tbody>{candidates.map((row,index)=><tr key={index}><td>{String(row.provider)}</td><td>{String(row.pool??'—')}</td><td>{String(row.priority??'—')}</td><td>{t(enterpriseValueLabel(row.region))}</td><td>{t(row.filtered_by_pin?'Excluded by pinned route':row.eligible===false?'Disabled':'Available')}</td></tr>)}</tbody></table></div>:<p className="finance-note">{t('No routing candidates were recorded for this request.')}</p>}

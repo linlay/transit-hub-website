@@ -1,6 +1,24 @@
 import assert from "node:assert/strict";
 import path from "node:path";
-import { loadConfigFromFile } from "vite";
+import http from "node:http";
+import {createHash} from "node:crypto";
+import {once} from "node:events";
+import { createServer, loadConfigFromFile } from "vite";
+
+const supplier = http.createServer();
+supplier.on("upgrade", (req, socket) => {
+  assert.equal(req.url, "/bailian/api-ws/v1/inference");
+  const accept = createHash("sha1")
+    .update(req.headers["sec-websocket-key"] + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11")
+    .digest("base64");
+  socket.end([
+    "HTTP/1.1 101 Switching Protocols", "Upgrade: websocket", "Connection: Upgrade",
+    "Sec-WebSocket-Accept: " + accept, "", "",
+  ].join("\r\n"));
+});
+supplier.listen(0, "127.0.0.1");
+await once(supplier, "listening");
+const target = `http://127.0.0.1:${supplier.address().port}`;
 
 const names = ["VITE_BASE_URL", "VITE_API_BASE_URL", "VITE_DEV_PROXY_TARGET"];
 const original = Object.fromEntries(names.map(name => [name, process.env[name]]));
@@ -8,7 +26,7 @@ try {
   for (const prefix of ["", "/transit-hub"]) {
     process.env.VITE_BASE_URL = prefix || "/";
     process.env.VITE_API_BASE_URL = prefix;
-    process.env.VITE_DEV_PROXY_TARGET = "http://127.0.0.1:7060";
+    process.env.VITE_DEV_PROXY_TARGET = target;
     const loaded = await loadConfigFromFile({ command: "serve", mode: "development" }, path.resolve("vite.config.ts"));
     const proxy = loaded.config.server.proxy;
     const match = pathname => Object.entries(proxy).find(([key]) => key.startsWith("^") ? new RegExp(key).test(pathname) : pathname.startsWith(key));
@@ -18,8 +36,35 @@ try {
     ]) {
       const matched = match(prefix + endpoint);
       assert.ok(matched, `missing proxy: ${prefix}${endpoint}`);
-      assert.equal(matched[1].target, "http://127.0.0.1:7060");
+      assert.equal(matched[1].target, target);
       assert.equal(matched[1].rewrite(prefix + endpoint), endpoint);
+    }
+    const asr = prefix + "/bailian/api-ws/v1/inference";
+    assert.equal(match(asr)?.[1].ws, true);
+    assert.equal(match(asr)?.[1].rewrite(asr), "/bailian/api-ws/v1/inference");
+    const vite = await createServer({
+      configFile: path.resolve("vite.config.ts"),
+      server: {host: "127.0.0.1", port: 0, hmr: false},
+    });
+    try {
+      await vite.listen();
+      await new Promise((resolve, reject) => {
+        const req = http.request({
+          host: "127.0.0.1", port: vite.httpServer.address().port, path: asr,
+          headers: {Upgrade: "websocket", Connection: "Upgrade", "Sec-WebSocket-Version": "13",
+            "Sec-WebSocket-Key": "dGhlIHNhbXBsZSBub25jZQ=="},
+        });
+        req.once("upgrade", (res, socket) => {
+          socket.destroy();
+          res.statusCode === 101 ? resolve() : reject(new Error(`unexpected upgrade status ${res.statusCode}`));
+        });
+        req.once("response", res => {res.resume(); reject(new Error(`expected upgrade, got ${res.statusCode}`));});
+        req.once("error", reject);
+        req.setTimeout(4000, () => req.destroy(new Error("ASR upgrade timed out")));
+        req.end();
+      });
+    } finally {
+      await vite.close();
     }
     for (const page of ["/mcp-access", "/api-keys", "/organizations", "/routing"]) {
       assert.equal(match(prefix + page), undefined, `SPA page was proxied: ${prefix}${page}`);
@@ -27,6 +72,7 @@ try {
   }
   console.log("Vite proxy path boundaries, subpaths and configurable target passed.");
 } finally {
+  supplier.close();
   for (const name of names) {
     if (original[name] === undefined) delete process.env[name];
     else process.env[name] = original[name];
