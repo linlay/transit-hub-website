@@ -73,6 +73,15 @@ export async function checkCompactUI(page, address, output, locale, msg) {
         await page.evaluate(theme => document.documentElement.dataset.theme = theme, theme);
         assert.equal(await page.evaluate(() => document.body.scrollWidth > innerWidth + 2), false, `${width} ${theme} ${route} overflow`);
         assert.ok(await page.evaluate(() => document.scrollingElement.scrollHeight <= innerHeight + 1), `${width} ${route} document scroll`);
+        if (width === 1024 && theme === 'light' && route === '/employee-keys') {
+          const wrapped = await page.locator('#main-navigation .nav-group-label, #main-navigation a span').evaluateAll(labels => labels.filter(label => {
+            const text = document.createRange();
+            text.selectNodeContents(label);
+            return text.getClientRects().length > 1;
+          }).map(label => label.textContent));
+          assert.deepEqual(wrapped, [], `${locale} desktop navigation labels fit on one line`);
+          await page.locator('.sidebar').screenshot({path:path.join(output, `${locale}-sidebar.png`)});
+        }
         if (route === '/traffic' && width <= 760) await checkMobileChartAxes(page, 4, `${locale} ${width}px ${theme} traffic`);
         if(route==='/request-trace'){
           const details=page.getByRole('button',{name:msg('View details'),exact:true}).first();

@@ -308,6 +308,17 @@ try{
     await page.screenshot({path:path.join(output,`${locale}-${role}-request-trace-calls.png`)});
     const groupRead=reads.find(row=>row.p==='/admin/request-groups');
     const callsRead=reads.find(row=>row.p==='/admin/request-groups/301/calls');
+    const today=await page.evaluate(()=>{
+     const start=new Date();start.setHours(0,0,0,0);
+     const end=new Date(start);end.setDate(start.getDate()+1);
+     const day=[start.getFullYear(),start.getMonth()+1,start.getDate()].map(value=>String(value).padStart(2,'0')).join('-');
+     return {day,from:start.toISOString(),to:end.toISOString()};
+    });
+    assert.equal(await page.getByLabel(msg('Start date'),{exact:true}).inputValue(),today.day);
+    assert.equal(await page.getByLabel(msg('End date'),{exact:true}).inputValue(),today.day);
+    assert.equal(groupRead.query.from,today.from);
+    assert.equal(groupRead.query.to,today.to);
+    assert.equal(groupRead.query.exclusive_end,'true');
     assert.deepEqual(callsRead.query,groupRead.query);
     await calls.getByRole('button',{name:'thr_demo_retry',exact:true}).click();
     let dialog=page.getByRole('dialog',{name:msg('Request trace details'),exact:true});
@@ -374,6 +385,19 @@ try{
     await page.keyboard.press('Escape');await calls.waitFor({state:'detached'});
     await page.getByRole('button',{name:msg('Clear member filter')}).click();await keyCell.waitFor();
     await page.goto(address+'/request-trace?request_id=thr_demo_retry');dialog=page.getByRole('dialog');await dialog.getByRole('heading',{name:msg('User messages'),exact:true}).waitFor();await page.keyboard.press('Escape');await dialog.waitFor({state:'detached'});assert.equal(new URL(page.url()).searchParams.has('request_id'),false);
+    const custom=await page.evaluate(()=>({from:new Date('2026-11-13T00:00:00').toISOString(),to:new Date('2026-11-15T00:00:00').toISOString()}));
+    const expandedRead=page.waitForRequest(req=>{
+     const url=new URL(req.url());
+     return url.pathname==='/admin/request-groups'&&url.searchParams.get('from')===custom.from&&url.searchParams.get('to')===today.to;
+    });
+    await page.getByLabel(msg('Start date'),{exact:true}).fill('2026-11-13');
+    await expandedRead;
+    const customRead=page.waitForRequest(req=>{
+     const url=new URL(req.url());
+     return url.pathname==='/admin/request-groups'&&url.searchParams.get('from')===custom.from&&url.searchParams.get('to')===custom.to;
+    });
+    await page.getByLabel(msg('End date'),{exact:true}).fill('2026-11-14');
+    await customRead;
    }
    if(route==='/mcp-access'){
     await page.getByRole('button',{name:'桌面助手',exact:true}).waitFor();await page.locator('main').getByText(/2030/).first().waitFor();assert.equal(await page.locator('main tbody tr').count(),1);assert.equal(await page.locator('main input[type="number"], main input[type="checkbox"], main pre').count(),0);await page.getByLabel(msg('Status'),{exact:true}).selectOption('');assert.equal(await page.locator('main tbody tr').count(),3);
@@ -411,9 +435,14 @@ try{
     await row.getByRole('button',{name:msg('Change price'),exact:true}).click();dialog=page.getByRole('dialog');await dialog.getByLabel(msg('Input price / 1M tokens')+' · USD',{exact:true}).fill('0.123456');await dialog.getByLabel(msg('Output price / 1M tokens')+' · USD',{exact:true}).fill('0.2');await dialog.getByLabel(msg('Effective from (empty for immediate)'),{exact:true}).fill('2030-12-01T12:00');await dialog.getByLabel(msg('Change reason'),{exact:true}).fill('Update purchase agreement');await dialog.getByRole('button',{name:msg('Preview changes'),exact:true}).click();await dialog.getByRole('status').waitFor();assert.equal(writes.at(-1).body.billing.input_micros_per_1m,'123456');assert.ok(writes.at(-1).body.effective_from.endsWith('Z'));await dialog.getByLabel(msg('Input price / 1M tokens')+' · USD',{exact:true}).fill('0.654321');assert.equal(await dialog.getByRole('button',{name:msg('Publish price'),exact:true}).isDisabled(),true);await dialog.getByRole('button',{name:msg('Preview changes'),exact:true}).click();await dialog.getByRole('status').waitFor();await page.screenshot({path:path.join(output,`${locale}-upstream-price-dialog.png`),fullPage:true});await dialog.getByRole('button',{name:msg('Publish price'),exact:true}).click();await dialog.waitFor({state:'detached'});assert.equal(writes.at(-1).body.dry_run,false);assert.equal(writes.at(-1).body.billing.input_micros_per_1m,'654321');
    }
    if(role!=='user'){
-    assert.deepEqual(await page.locator('.nav-group-label').allTextContents(),['Overview','Organization and access','Models and channels','Usage and billing','Audit and integrations'].map(key=>msg(key)));
-    const modelMenu=page.locator('#main-navigation .nav-group').filter({has:page.locator('.nav-group-label',{hasText:msg('Models and channels')})});
+    assert.deepEqual(await page.locator('.nav-group-label').allTextContents(),['Overview','Org & access','Models & channels','Usage & billing','Audit & integrations'].map(key=>msg(key)));
+    const modelMenu=page.locator('#main-navigation .nav-group').filter({has:page.locator('.nav-group-label',{hasText:msg('Models & channels')})});
     assert.deepEqual(await modelMenu.locator('a span').allTextContents(),['Models','Channels','Playground'].map(key=>msg(key)));
+    if(route==='/'){
+     const accessMenu=page.getByRole('region',{name:msg('Org & access'),exact:true});
+     const labels=['Virtual orgs','Org directory','Auth keys','Grant keys',...(role==='super_admin'?['Admins']:[])];
+     assert.deepEqual(await accessMenu.locator('a span').allTextContents(),labels.map(key=>msg(key)));
+    }
    }
    if(route==='/routing'){await page.waitForURL('**/models');assert.equal(await page.locator('.model-row').count(),2);}
    if(route===modelRoute){await page.getByRole('heading',{name:msg('Candidate channels')}).waitFor();assert.equal(await page.getByLabel(msg('Public model'),{exact:true}).count(),0);assert.equal(await page.getByRole('cell',{name:'other-channel',exact:true}).count(),0);await page.getByRole('heading',{name:msg('Current route')}).waitFor();}
@@ -514,7 +543,7 @@ await page.getByRole('link',{name:msg('Routing'),exact:true}).click();await page
    if(route==='/users'){
     assert.equal(await page.locator('.topbar').getByRole('button',{name:msg('Add administrator'),exact:true}).count(),1);
     assert.equal(await page.locator('main input[type="password"], main select').count(),0);
-    assert.equal(await page.locator('#main-navigation a[href="/users"]').innerText(),msg('Administrators'));
+    assert.equal(await page.locator('#main-navigation a[href="/users"]').innerText(),msg('Admins'));
     await page.getByRole('button',{name:msg('Add administrator'),exact:true}).click();let dialog=page.getByRole('dialog');await dialog.waitFor();
     await dialog.getByLabel(msg('Username'),{exact:true}).fill('new-manager');await dialog.getByLabel(msg('Password'),{exact:true}).fill('review-password');await dialog.getByRole('checkbox',{name:org.name,exact:true}).check();
     await dialog.locator('.scope-options label').filter({hasText:'演示员工'}).getByRole('checkbox').check();

@@ -82,7 +82,7 @@ export function Layout() {
                 <div className="nav-group-label">{t(group.label)}</div>
                 <div className="nav-group-links">{group.items.map(item => (
                   <NavLink key={item.to} to={item.to} end={item.to === "/"} onClick={() => setMobileNavOpen(false)}>
-                    <item.icon size={18} /><span>{t(item.label)}</span>
+                    <item.icon size={18} /><span>{t(item.shortLabel ?? item.label)}</span>
                   </NavLink>
                 ))}</div>
               </section>

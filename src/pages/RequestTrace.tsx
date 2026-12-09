@@ -45,7 +45,6 @@ const traceProtocolLabels: Record<string, string> = {
  openai: "OpenAI", anthropic: "Anthropic", gemini: "Gemini", dashscope_tts: "TTS", minimax_tts: "TTS", dashscope_asr: "ASR",
 };
 
-function firstDay(){const day=new Date();day.setDate(day.getDate()-6);return localDay(day);}
 export function RequestTrace(){
  const {t}=useI18n();const [params,setParams]=useSearchParams();
  const [lookup,setLookup]=useState(params.has('request_id') ? 'request' : 'member');
@@ -53,11 +52,14 @@ export function RequestTrace(){
  const [memberSearch,setMemberSearch]=useState('');
  const memberID=params.get('api_key_id')??'';
  const [group,setGroup]=useState<TraceGroup | null>(null);
- const selected=params.get('request_id')??'',from=params.get('from')??firstDay(),through=params.get('through')??localDay(),channel=params.get('channel')??'',status=params.get('status')??'',offset=Math.max(0,Number.parseInt(params.get('offset')??'',10)||0);
+ const today=localDay();
+ const from=params.get('from')??today;
+ const through=params.get('through')??today;
+ const selected=params.get('request_id')??'',channel=params.get('channel')??'',status=params.get('status')??'',offset=Math.max(0,Number.parseInt(params.get('offset')??'',10)||0);
  const valid=validDay(from)&&validDay(through)&&from<=through;
  const sort=readTableSort(params,groupSorts);
  const providers=useQuery({queryKey:['providers'],queryFn:api.providers});
- const filters:TraceFilters={from:new Date(`${valid?from:localDay()}T00:00:00`).toISOString(),to:new Date(`${nextDay(valid?through:localDay())}T00:00:00`).toISOString(),provider:channel,status,exclusive_end:true,api_key_id:memberID};
+ const filters:TraceFilters={from:new Date(`${valid?from:today}T00:00:00`).toISOString(),to:new Date(`${nextDay(valid?through:today)}T00:00:00`).toISOString(),provider:channel,status,exclusive_end:true,api_key_id:memberID};
  const query={...filters,limit:pageSize,offset,sort:sort?.key,dir:sort?.dir};
  const groups=useQuery({queryKey:['trace-groups',query],queryFn:()=>api.requestGroups(query),enabled:valid,gcTime:0});
  const rows=valid?(groups.data?.items??[]):[];

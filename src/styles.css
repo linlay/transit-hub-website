@@ -196,7 +196,7 @@ a {
 
 .shell {
   display: grid;
-  grid-template-columns: 168px minmax(0, 1fr);
+  grid-template-columns: 192px minmax(0, 1fr);
   height: 100vh;
   height: 100dvh;
   min-height: 0;
