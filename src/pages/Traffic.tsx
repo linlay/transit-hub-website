@@ -1,7 +1,7 @@
 import { Select, DateInput } from "../components/ThemedControls";
 import { IconButton } from "../components/IconButton";
 import { RotateCcw, List, X, SlidersHorizontal, Info } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { usePageActions } from "../components/Layout";
@@ -18,15 +18,16 @@ import { api, isTelemetryError } from "../lib/api";
 import { compactTokenCount, creditAmount, integer } from "../lib/format";
 import { useI18n } from "../lib/i18n";
 import { PAGE_REFETCH_INTERVAL_MS } from "../lib/query";
-import type { TrafficAnalytics } from "../lib/types";
 import { trafficSelections, trafficTimeRange } from "../lib/trafficFilters";
+
+const defaultRange = "today";
 
 export function Traffic() {
   const { t, locale } = useI18n();
   const [params, setParams] = useSearchParams();
   const [logsOpen, setLogsOpen] = useState(false);
   const [advancedOpen, setAdvancedOpen] = useState(() => Boolean(params.get("provider") || params.get("status")));
-  const range = ["today", "yesterday", "7d", "30d", "custom"].includes(params.get("range") ?? "") ? params.get("range")! : "7d";
+  const range = ["today", "yesterday", "7d", "30d", "custom"].includes(params.get("range") ?? "") ? params.get("range")! : defaultRange;
   const bucket = ["hour", "day", "month"].includes(params.get("bucket") ?? "") ? params.get("bucket")! : "day";
   const offset = params.get("timezone") === "UTC" ? 0 : 480;
   const timezone = offset === 0 ? "UTC" : "Asia/Shanghai";
@@ -42,18 +43,24 @@ export function Traffic() {
   const analytics = useQuery({
     // Keep the cache identity tied to filters, not the moving end timestamp.
     queryKey: ["traffic-analytics", { range, from, to, bucket, offset, keys, models, provider, status }],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const request = { ...query, ...trafficTimeRange(range, from, to, offset, Date.now()) };
-      return { result: await api.trafficAnalytics(request), request };
+      return { result: await api.trafficAnalytics(request, signal), request };
     },
     enabled: Boolean(dates),
+    gcTime: 0,
     refetchInterval: logsOpen ? false : PAGE_REFETCH_INTERVAL_MS,
     refetchOnWindowFocus: !logsOpen,
   });
   const data = analytics.data?.result;
-  const [cachedOptions, setCachedOptions] = useState<TrafficAnalytics["options"]>({ keys: [], models: [], providers: [] });
-  useEffect(() => { if (data) setCachedOptions(data.options); }, [data]);
-  const options = data?.options ?? cachedOptions;
+  const filters = useQuery({
+    queryKey: ["traffic-options"],
+    queryFn: ({ signal }) => api.trafficOptions(signal),
+    staleTime: 5 * 60_000,
+    refetchInterval: logsOpen ? false : 5 * 60_000,
+  });
+  const options = filters.data ?? data?.options ?? { keys: [], models: [], providers: [] };
+  const optionsPending = filters.isPending && !data?.options;
   const summary = data?.summary;
   const items = data?.items ?? [];
 
@@ -65,12 +72,12 @@ export function Traffic() {
     setParams(next);
   }
   function select(field: "keys" | "models", values: string[]) { change({ [field]: JSON.stringify(values) }); }
-  usePageActions(<RefreshButton disabled={!dates} isRefreshing={analytics.isFetching} onClick={() => analytics.refetch()} />, [Boolean(dates), analytics.isFetching, analytics.refetch]);
+  usePageActions(<RefreshButton disabled={!dates} isRefreshing={analytics.isFetching} onClick={() => Promise.all([analytics.refetch(), filters.refetch({ cancelRefetch: false })])} />, [Boolean(dates), analytics.isFetching, analytics.refetch, filters.refetch]);
 
   return <section className="page traffic-page">
     <section className="panel traffic-filters" aria-label={t("Traffic analysis")}>
       <ResponsiveFilters
-        count={keys.length + models.length + Number(Boolean(provider)) + Number(Boolean(status)) + Number(range !== "7d") + Number(bucket !== "day") + Number(offset !== 480)}
+        count={keys.length + models.length + Number(Boolean(provider)) + Number(Boolean(status)) + Number(range !== defaultRange) + Number(bucket !== "day") + Number(offset !== 480)}
         summary={[
           range === "custom" ? `${from || "…"} – ${to || "…"}` : t(range === "today" ? "Today" : range === "yesterday" ? "Yesterday" : range === "30d" ? "Last 30 days" : "Last 7 days"),
           t(bucket === "hour" ? "Hourly" : bucket === "month" ? "Monthly" : "Daily"),
@@ -84,8 +91,8 @@ export function Traffic() {
         <Select aria-label={t("Time range")} title={t("Time range")} value={range} onChange={(e) => change({ range: e.target.value })}>
           <option value="today">{t("Today")}</option><option value="yesterday">{t("Yesterday")}</option><option value="7d">{t("Last 7 days")}</option><option value="30d">{t("Last 30 days")}</option><option value="custom">{t("Custom dates")}</option>
         </Select>
-        <TrafficFilterSelect label="API keys" options={options.keys} values={keys} onChange={(values) => select("keys", values)} />
-        <TrafficFilterSelect label="Models" options={options.models} values={models} onChange={(values) => select("models", values)} />
+        <TrafficFilterSelect loading={optionsPending} label="API keys" options={options.keys} values={keys} onChange={(values) => select("keys", values)} />
+        <TrafficFilterSelect loading={optionsPending} label="Models" options={options.models} values={models} onChange={(values) => select("models", values)} />
         <Select className="traffic-granularity" aria-label={t("Granularity")} title={t("Granularity")} value={bucket} onChange={(e) => change({ bucket: e.target.value })}>
           <option value="hour">{t("Hourly")}</option><option value="day">{t("Daily")}</option><option value="month">{t("Monthly")}</option>
         </Select>
@@ -102,9 +109,10 @@ export function Traffic() {
           </span>
         </div>
       </div>
+      {filters.error && !data?.options ? <div className="form-error" role="status">{t("Unable to refresh filter options")} <button type="button" className="table-link" onClick={() => filters.refetch()}>{t("Retry")}</button></div> : null}
       {range === "custom" ? <div className="traffic-custom-dates"><label>{t("Start date")}<DateInput type="date" value={from} onChange={(e) => change({ from: e.target.value })} /></label><label>{t("End date (inclusive)")}<DateInput type="date" value={to} min={from} onChange={(e) => change({ to: e.target.value })} /></label></div> : null}
       <div id="traffic-advanced-filters" className="traffic-advanced" hidden={!advancedOpen}>
-        <label>{t("Provider")}<Select aria-label={t("Provider")} value={provider} onChange={(e) => change({ provider: e.target.value })}><option value="">{t("All")}</option>{options.providers.filter((item) => item.id).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}{provider && !options.providers.some((item) => item.id === provider) ? <option value={provider}>{provider}</option> : null}</Select></label>
+        <label>{t("Provider")}<Select disabled={optionsPending} aria-label={t("Provider")} value={provider} onChange={(e) => change({ provider: e.target.value })}><option value="">{t("All")}</option>{options.providers.filter((item) => item.id).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}{provider && !options.providers.some((item) => item.id === provider) ? <option value={provider}>{provider}</option> : null}</Select></label>
         <label>{t("Request result")}<Select aria-label={t("Request result")} value={status} onChange={(e) => change({ status: e.target.value })}><option value="">{t("All")}</option><option value="success">{t("Successful")}</option><option value="failed">{t("Failed")}</option></Select></label>
       </div>
       </ResponsiveFilters>

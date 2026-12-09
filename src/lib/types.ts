@@ -478,12 +478,13 @@ export type TrafficRanking = {
 };
 
 export type TrafficOption = { id: string; name: string; key_prefix?: string };
+export type TrafficOptions = { keys: TrafficOption[]; models: TrafficOption[]; providers: TrafficOption[] };
 export type TrafficAnalytics = {
   items: TrafficBucket[];
   summary: TrafficBucket;
   models: TrafficRanking[];
   keys: TrafficRanking[];
-  options: { keys: TrafficOption[]; models: TrafficOption[]; providers: TrafficOption[] };
+  options?: TrafficOptions;
 };
 
 export type UsageSource = "reported" | "missing" | "interrupted" | "undecodable" | "none";

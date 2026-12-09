@@ -65,15 +65,27 @@ try{
    window.Date=FixtureDate;
   },locale);
   const errors=[];const writes=[];const reads=[];
+  let releaseTrafficOptions, releaseOverview, releaseCharts;
+  const overviewReady = new Promise(resolve => {releaseOverview=resolve;});
+  const chartsReady = new Promise(resolve => {releaseCharts=resolve;});
+  if(role!=='user') await context.route('**/assets/DashboardCharts-*.js', async route=>{
+   await chartsReady;
+   await route.continue();
+  });
+  const trafficOptionsReady=new Promise(resolve=>{releaseTrafficOptions=resolve;});
   let employeeKey={...personal,id:'key_employee_demo',employee_identity:{subject:employee.subject},last_used_at:'2026-11-15T03:00:00Z'};
   await context.route('**/admin/**',async route=>{
    const request=route.request(),url=new URL(request.url()),p=url.pathname;
    if(request.method()==='GET')reads.push({p,query:Object.fromEntries(url.searchParams)});
    let data={items:[]};
    if(p==='/admin/auth/me')data={user:{id:'usr_demo',username:'reviewer',role,status:'active'},role,managed_orgs:role==='user'?['vo_demo']:[],managed_principals:role==='user'?['key_demo']:[]};
-   else if(p==='/admin/dashboard')data={total_requests:30,total_tokens:20000,total_microcredits:'2500000',active_devices:4,error_requests:1,api_keys:{total:5,active:4,disabled:1,deleted:0},recent_traffic:[trafficBucket],risk_keys:[]};
+   else if(p==='/admin/dashboard'){await overviewReady;data={total_requests:30,total_tokens:20000,total_microcredits:'2500000',active_devices:4,error_requests:1,api_keys:{total:5,active:4,disabled:1,deleted:0},recent_traffic:[trafficBucket],risk_keys:[]};}
    else if(p==='/admin/traffic')data={items:[trafficBucket]};
-   else if(p==='/admin/traffic/analytics')data={items:[trafficBucket],summary:trafficBucket,models:[],keys:[],options:{keys:[],models:[],providers:[]}};
+   else if(p==='/admin/traffic/analytics')data={items:[trafficBucket],summary:trafficBucket,models:[],keys:[]};
+   else if(p==='/admin/traffic/options'){
+    await trafficOptionsReady;
+    data={keys:[{id:'key_demo',name:'Traffic demo key'}],models:[{id:'demo-model',name:'demo-model'}],providers:[{id:'demo',name:'demo'}]};
+   }
    else if(p==='/admin/employee-auth')data={enabled:true,allowed_models:['*'],request_quota:0,token_quota:0,quota_microcredits:'0',rate_limits:[]};
    else if(p==='/admin/employee-keys')data={items:[employeeKey],total:1};
    else if(p==='/admin/providers/usage')data={items:[
@@ -139,7 +151,21 @@ try{
   const pages=role==='user'?['/organizations','/organizations/vo_demo','/managed-people','/ledger','/audit-logs','/mcp-access','/budget-alerts']:[ '/', '/employee-keys', '/grant-keys', '/grant-keys?tab=jwt-grants', '/traffic', '/sessions', '/usage-audit', '/playground', '/organizations','/organizations/vo_demo','/directory','/ledger','/pricing','/audit-logs','/mcp-access','/models','/models/openai/demo-model',modelRoute,'/models/anthropic/demo-model/routing','/providers','/provider-configuration','/request-trace','/upstream-pricing','/routing','/budget-alerts',...(role==='super_admin'?['/users']:[])];
   for(const route of pages){
    console.log(`Checking ${locale} ${role} ${route}`);
-   await page.goto(address+route);await page.locator('main section.page').waitFor();
+   if(route==='/'){
+    // The channel queries must start with the overview; the cards must not need the chart bundle.
+    const startTogether=Promise.all(['/admin/dashboard','/admin/providers','/admin/routing/stats'].map(path=>
+     page.waitForRequest(r=>new URL(r.url()).pathname===path)));
+    await page.goto(address+route,{waitUntil:'domcontentloaded'});
+    await startTogether;
+    releaseOverview();
+    await page.locator('.metrics-grid .metric').first().waitFor();
+    assert.equal(await page.locator('.chart').count(),0);
+    releaseCharts();
+    await page.locator('.chart svg.recharts-surface').nth(1).waitFor();
+   } else {
+    await page.goto(address+route);
+   }
+   await page.locator('main section.page').waitFor();
    assert.equal(await page.locator('body').evaluate(e=>e.scrollWidth>innerWidth+2),false,`${role}${route} overflows`);
    assert.equal(await page.locator('.main-content').evaluate(e=>e.scrollWidth>e.clientWidth+2),false,`${role}${route} content overflows`);
    assert.ok(await page.evaluate(()=>document.scrollingElement.scrollHeight<=innerHeight+1),`${role}${route} document must not scroll`);
@@ -206,6 +232,38 @@ try{
     await page.getByRole('link',{name:personal.name,exact:true}).waitFor();
    }
    if(route==='/'||route==='/traffic'){await page.locator('.metric').filter({has:page.getByText(msg('Spend (Credits)'),{exact:true})}).getByText('3',{exact:true}).waitFor();}
+   if(route==='/traffic'){
+    // The metrics above must be visible before the independent choices request completes.
+    const keysButton=page.locator('.traffic-filter-trigger').first();
+    assert.ok(await keysButton.isDisabled());
+    const firstTraffic=reads.findLast(r=>r.p==='/admin/traffic/analytics').query;
+    assert.equal(firstTraffic.include_options,'false');
+    assert.equal(firstTraffic.from,'2026-11-15T16:00:00.000Z');
+    assert.equal(firstTraffic.to,'2026-11-16T04:00:00.000Z');
+    const rangeInput=page.getByRole('combobox',{name:msg('Time range'),exact:true});
+    assert.equal(await rangeInput.inputValue(),'today');
+    releaseTrafficOptions();
+    await keysButton.click();
+    const filteredResponse=page.waitForResponse(r=>new URL(r.url()).pathname==='/admin/traffic/analytics' && r.url().includes('key_demo'));
+    await page.getByText('Traffic demo key',{exact:true}).click();
+    await page.waitForFunction(()=>new URL(location.href).searchParams.get('keys')==='["key_demo"]');
+    await filteredResponse;
+    assert.ok(reads.some(r=>r.p==='/admin/traffic/analytics'&&r.query.api_key_ids==='["key_demo"]'));
+    await page.keyboard.press('Escape');
+    const trafficFrom=from=>page.waitForRequest(request=>{
+     const url=new URL(request.url());
+     return url.pathname==='/admin/traffic/analytics' && url.searchParams.get('from')===from;
+    });
+    const week=trafficFrom('2026-11-09T16:00:00.000Z');
+    await rangeInput.selectOption('7d');
+    await week;
+    const today=trafficFrom(firstTraffic.from);
+    await page.locator('.traffic-filter-reset').click();
+    await today;
+    assert.equal(await rangeInput.inputValue(),'today');
+    assert.equal(new URL(page.url()).search,'');
+    assert.equal(reads.filter(r=>r.p==='/admin/traffic/options').length,1);
+   }
    if(route==='/employee-keys'||route==='/grant-keys'){
     const isEmployee=route==='/employee-keys';
     const table=page.locator('table.key-table');
@@ -259,7 +317,7 @@ try{
    if(route==='/'){
     await page.getByRole('heading',{name:msg('Channel health'),exact:true}).waitFor();
     const order=await page.locator('.main-content').evaluate(e=>[...e.querySelectorAll('.metrics-grid,h2')].map(node=>node.matches('.metrics-grid')?'metrics':node.textContent));
-    assert.ok(order.indexOf('metrics')<order.indexOf(msg('Recent traffic')));assert.ok(order.indexOf(msg('Activity and spend'))<order.indexOf(msg('Channel health')));await page.waitForTimeout(1700);
+    assert.ok(order.indexOf('metrics')<order.indexOf(msg('Recent traffic')));assert.ok(order.indexOf(msg('Activity and spend'))<order.indexOf(msg('Channel health')));
    }
    if(route==='/organizations/vo_demo'){
     assert.equal(await page.locator('.main-content input, .main-content textarea, .main-content select').count(),0);

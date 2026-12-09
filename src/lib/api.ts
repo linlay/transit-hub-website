@@ -30,6 +30,7 @@ import type {
   TracePage,
   TrafficBucket,
   TrafficAnalytics,
+  TrafficOptions,
 } from "./types";
 import { API_BASE_URL } from "./env";
 
@@ -118,8 +119,8 @@ export const api = {
   logout: () => request<{ status: string }>("/admin/auth/logout", { method: "POST" }),
   overview: (query?: Record<string, string | number | boolean | undefined>) =>
     request<Overview>("/admin/overview", { query }),
-  dashboard: (query: { range: string; bucket: string }) =>
-    request<Overview>("/admin/dashboard", { query }),
+  dashboard: (query: { range: string; bucket: string }, signal?: AbortSignal) =>
+    request<Overview>("/admin/dashboard", { query, signal }),
   apiKeys: (query?: RequestOptions["query"], signal?: AbortSignal) =>
     requestCredentialList<APIKey>("/admin/api-keys", query, signal),
   managedPeople: () => request<ListResponse<APIKey>>("/admin/managed-people"),
@@ -160,8 +161,10 @@ export const api = {
     request<ListResponse<RequestLog>>(`/admin/api-keys/${id}/logs`, { query }),
   apiKeySessions: (id: string, query?: Record<string, string | number | boolean | undefined>) =>
     request<ListResponse<APISession>>(`/admin/api-keys/${id}/sessions`, { query }),
-  trafficAnalytics: (query?: Record<string, string | number | boolean | undefined>) =>
-    request<TrafficAnalytics>("/admin/traffic/analytics", { query }),
+  trafficAnalytics: (query?: RequestOptions["query"], signal?: AbortSignal) =>
+    request<TrafficAnalytics>("/admin/traffic/analytics", { query: { ...query, include_options: false }, signal }),
+  trafficOptions: (signal?: AbortSignal) =>
+    request<TrafficOptions>("/admin/traffic/options", { signal }),
   traffic: (query?: Record<string, string | number | boolean | undefined>) =>
     request<ListResponse<TrafficBucket>>("/admin/traffic", { query }),
   logs: (query?: Record<string, string | number | boolean | undefined>) =>

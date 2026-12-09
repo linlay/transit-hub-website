@@ -1,19 +1,19 @@
 import { Select } from "../components/ThemedControls";
 import { ChannelHealth, BudgetVacancies } from "../components/ChannelHealth";
 import { QueryFeedback } from "../components/QueryFeedback";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { usePageActions } from "../components/Layout";
 import { MetricCard } from "../components/MetricCard";
 import { RefreshButton } from "../components/RefreshButton";
 import { TelemetryUnavailable } from "../components/TelemetryUnavailable";
-import { TrafficChart } from "../components/TrafficChart";
-import { CREDITS_AXIS_WIDTH, UsageChart } from "../components/UsageChart";
 import { APIError, api, isTelemetryError } from "../lib/api";
 import { compactNumber, compactTokenCount, creditAmount, integer, percent, percentValue } from "../lib/format";
 import { useI18n } from "../lib/i18n";
 import { PAGE_REFETCH_INTERVAL_MS } from "../lib/query";
 import type { TrafficBucketName } from "../lib/types";
+
+const DashboardCharts = lazy(() => import("../components/DashboardCharts"));
 
 type DashboardRange = "all" | "today" | "7d" | "30d";
 
@@ -23,11 +23,10 @@ export function Dashboard() {
   const [range, setRange] = useState<DashboardRange>("all");
   const overview = useQuery({
     queryKey: ["dashboard", range, bucket],
-    queryFn: () => loadDashboard(range, bucket),
+    queryFn: ({ signal }) => loadDashboard(range, bucket, signal),
     refetchInterval: PAGE_REFETCH_INTERVAL_MS,
   });
   const data = overview.data;
-  const trafficItems = data?.recent_traffic ?? [];
   const telemetryUnavailable = Boolean(data?.degraded_components?.includes("telemetry"));
   const isRefreshing = overview.isFetching;
 
@@ -44,13 +43,11 @@ export function Dashboard() {
     [range, isRefreshing, overview.refetch, t],
   );
 
-  if (!data) return <section className="page"><section className="panel"><QueryFeedback query={overview} /></section></section>;
-
   return (
     <section className="page">
-      <QueryFeedback query={overview} />
+      {data ? <QueryFeedback query={overview} /> : <section className="panel"><QueryFeedback query={overview} /></section>}
       {telemetryUnavailable ? <TelemetryUnavailable /> : null}
-      <div className="metrics-grid">
+      {data ? <div className="metrics-grid">
         {!telemetryUnavailable ? (
           <>
             <MetricCard label={t("Requests")} value={compactNumber(data?.total_requests ?? 0)} detail={t(dashboardRangeLabel(range))} />
@@ -69,38 +66,16 @@ export function Dashboard() {
           value={integer(data?.api_keys.active ?? 0)}
           detail={t("{count} disabled", { count: integer(data?.api_keys.disabled ?? 0) })}
         />
-      </div>
+      </div> : null}
 
-      {!telemetryUnavailable ? <section className="panel">
-        <div className="panel-heading">
-          <div>
-            <h2>{t("Recent traffic")}</h2>
-            <span>{t("Requests by model and tokens by {bucket}", { bucket: t(bucket) })}</span>
-          </div>
-          <div className="panel-actions">
-            <Select value={bucket} onChange={(event) => setBucket(event.target.value as TrafficBucketName)}>
-              <option value="hour">{t("Hourly")}</option>
-              <option value="day">{t("Daily")}</option>
-              <option value="month">{t("Monthly")}</option>
-            </Select>
-          </div>
-        </div>
-        <TrafficChart items={trafficItems} rightAxisWidth={CREDITS_AXIS_WIDTH} />
-      </section> : null}
+      {/* Load the chart library alongside the data, without blocking the cards. */}
+      {!telemetryUnavailable ? <Suspense fallback={data ? <section className="panel" role="status">{t("Loading...")}</section> : null}>
+        <DashboardCharts items={data?.recent_traffic} bucket={bucket} onBucketChange={setBucket} />
+      </Suspense> : null}
 
-      {!telemetryUnavailable ? <section className="panel">
-        <div className="panel-heading">
-          <div>
-            <h2>{t("Activity and spend")}</h2>
-            <span>{t("Active API keys and total Credits by {bucket}", { bucket: t(bucket) })}</span>
-          </div>
-        </div>
-        <UsageChart items={trafficItems} metric="credits" />
-      </section> : null}
-
-      <ChannelHealth />
-      <BudgetVacancies />
-      <section className="panel">
+      <ChannelHealth ready={Boolean(data)} />
+      <BudgetVacancies ready={Boolean(data)} />
+      {data ? <section className="panel">
         <div className="panel-heading">
           <h2>{t("Quota watch")}</h2>
           <span>{t("Keys above 80% of request, token or Credits quota")}</span>
@@ -136,14 +111,14 @@ export function Dashboard() {
             </tbody>
           </table>
         </div>
-      </section>
+      </section> : null}
     </section>
   );
 }
 
-async function loadDashboard(range: DashboardRange, bucket: TrafficBucketName) {
+async function loadDashboard(range: DashboardRange, bucket: TrafficBucketName, signal: AbortSignal) {
   try {
-    return await api.dashboard({ range, bucket });
+    return await api.dashboard({ range, bucket }, signal);
   } catch (error) {
     if (!(error instanceof APIError) || error.status !== 404) throw error;
   }
