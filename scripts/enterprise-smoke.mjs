@@ -31,6 +31,7 @@ const org={id:'vo_demo',code:'platform',name:'平台研发组',org_type:'project
 const yaml='name: demo\nprotocol: openai\nbase_url: https://example.invalid\ndata_region: domestic\nmodels:\n  - public: demo-model\n    upstream: upstream-demo\npools:\n  - name: primary\n    accounts:\n      - name: main\n        api_key: "[redacted]"\n';
 const model={protocol:'openai',public_model:'demo-model',display_name:'演示模型',type:'chat',enabled:true,provider:'demo',upstream_model:'upstream-demo',provider_base_url:'https://example.invalid',owned_by:'demo',created_at:'2026-11-11T00:00:00Z',default_pool:'primary',configured_pool:'primary',effective_pool:'primary',override_valid:true,gateway_path:'/v1/chat/completions',upstream_path:'/v1/chat/completions',upstream_url:'https://example.invalid/v1/chat/completions',candidates:[{provider:'demo',pool:'primary',upstream_model:'upstream-demo',priority:0,weight:1,data_region:'domestic',enabled_accounts:2,enabled:true}]};
 const trafficBucket={bucket:'2026-11-15T00:00:00Z',requests:30,unique_api_keys:4,request_tokens:12000,response_tokens:8000,total_tokens:20000,cache_hit_tokens:3000,cache_miss_tokens:9000,cache_total_tokens:12000,cache_hit_rate:0.25,charged_microcredits:'2500000',error_requests:1,average_latency_ms:450,models:[{model:'demo-model',requests:30,total_tokens:20000}]};
+const successfulTraffic={bucket:'2026-11-15',requests:29,total_tokens:20000,models:[{model:'demo-model',requests:29,total_tokens:20000}]};
 const otherModel={...model,protocol:'anthropic',display_name:'备用模型',provider:'other-channel',candidates:[{...model.candidates[0],provider:'other-channel',upstream_model:'other-upstream'}]};
 const modelRoute='/models/openai/demo-model/routing';
 const employee={issuer:'test',subject_claim:'sub',subject:'staff-01',name:'演示员工',department_id:'team',department_path:'/示例公司/研发部/平台组',principal_id:'key_demo',virtual_org_id:'vo_demo',virtual_org_name:org.name,policy_mode:'default',status:'active'};
@@ -79,7 +80,13 @@ try{
    if(request.method()==='GET')reads.push({p,query:Object.fromEntries(url.searchParams)});
    let data={items:[]};
    if(p==='/admin/auth/me')data={user:{id:'usr_demo',username:'reviewer',role,status:'active'},role,managed_orgs:role==='user'?['vo_demo']:[],managed_principals:role==='user'?['key_demo']:[]};
-   else if(p==='/admin/dashboard'){await overviewReady;data={total_requests:30,total_tokens:20000,total_microcredits:'2500000',active_devices:4,error_requests:1,api_keys:{total:5,active:4,disabled:1,deleted:0},recent_traffic:[trafficBucket],risk_keys:[]};}
+   else if(p==='/admin/dashboard'){
+    await overviewReady;
+    const dashboardTraffic={...trafficBucket,bucket:successfulTraffic.bucket,
+      models:[...successfulTraffic.models,{model:'',requests:1,total_tokens:0}]};
+    data={total_requests:30,total_tokens:20000,total_microcredits:'2500000',active_devices:4,error_requests:1,api_keys:{total:5,active:4,disabled:1,deleted:0},
+      recent_traffic:[dashboardTraffic],successful_traffic:[successfulTraffic],risk_keys:[]};
+   }
    else if(p==='/admin/traffic')data={items:[trafficBucket]};
    else if(p==='/admin/traffic/analytics')data={items:[trafficBucket],summary:trafficBucket,models:[],keys:[]};
    else if(p==='/admin/traffic/options'){
@@ -148,7 +155,7 @@ try{
    await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(data)});
   });
   const page=await context.newPage();latestPage=page;page.on('pageerror',e=>{errors.push(e.message);console.error(e.stack)});
-  const pages=role==='user'?['/organizations','/organizations/vo_demo','/managed-people','/ledger','/audit-logs','/mcp-access','/budget-alerts']:[ '/', '/employee-keys', '/grant-keys', '/grant-keys?tab=jwt-grants', '/traffic', '/sessions', '/usage-audit', '/playground', '/organizations','/organizations/vo_demo','/directory','/ledger','/pricing','/audit-logs','/mcp-access','/models','/models/openai/demo-model',modelRoute,'/models/anthropic/demo-model/routing','/providers','/provider-configuration','/request-trace','/upstream-pricing','/routing','/budget-alerts',...(role==='super_admin'?['/users']:[])];
+  const pages=role==='user'?['/organizations','/organizations/vo_demo','/managed-people','/ledger','/audit-logs','/mcp-access','/budget-alerts']:[ '/', '/employee-keys', '/grant-keys', '/grant-keys?tab=jwt-grants', '/traffic', '/sessions', '/usage-audit', '/playground', '/organizations','/organizations/vo_demo','/directory','/ledger','/pricing','/audit-logs','/mcp-access','/models','/models/openai/demo-model',modelRoute,'/models/anthropic/demo-model/routing','/providers','/provider-configuration','/request-trace','/unauthorized-requests','/upstream-pricing','/routing','/budget-alerts',...(role==='super_admin'?['/users']:[])];
   for(const route of pages){
    console.log(`Checking ${locale} ${role} ${route}`);
    if(route==='/'){
@@ -318,6 +325,9 @@ try{
     await page.getByRole('heading',{name:msg('Channel health'),exact:true}).waitFor();
     const order=await page.locator('.main-content').evaluate(e=>[...e.querySelectorAll('.metrics-grid,h2')].map(node=>node.matches('.metrics-grid')?'metrics':node.textContent));
     assert.ok(order.indexOf('metrics')<order.indexOf(msg('Recent traffic')));assert.ok(order.indexOf(msg('Activity and spend'))<order.indexOf(msg('Channel health')));
+    const chart=page.getByRole('img',{name:msg('Requests by model and total tokens'),exact:true});
+    await chart.getByText('demo-model',{exact:true}).waitFor();
+    assert.equal(await chart.getByText(msg('Unknown model'),{exact:true}).count(),0);
    }
    if(route==='/organizations/vo_demo'){
     assert.equal(await page.locator('.main-content input, .main-content textarea, .main-content select').count(),0);
@@ -331,6 +341,22 @@ try{
     }
     await page.getByRole('button',{name:msg('View details'),exact:true}).first().click();let dialog=page.getByRole('dialog');await dialog.getByRole('heading',{name:msg(role==='platform_admin'?'Recorded changes':'Recorded operation context'),exact:true}).waitFor();assert.equal(await dialog.locator('pre').count(),0);await dialog.getByRole('columnheader',{name:msg('Before'),exact:true}).waitFor();await dialog.getByRole('columnheader',{name:msg('After'),exact:true}).waitFor();if(role!=='platform_admin')await dialog.getByText('1500.0 Credits',{exact:true}).waitFor();await page.screenshot({path:path.join(output,`${locale}-${role}-audit-detail.png`),fullPage:false});await page.keyboard.press('Escape');await dialog.waitFor({state:'detached'});
     await page.getByLabel(msg('Source'),{exact:true}).selectOption('mcp');await page.getByLabel(msg('Result'),{exact:true}).selectOption('denied');await page.getByLabel(msg('Search audit records'),{exact:true}).fill('reviewer');await page.getByRole('button',{name:msg('Search'),exact:true}).click();await page.getByRole('button',{name:msg('View details'),exact:true}).first().waitFor();const auditReads=reads.filter(row=>row.p==='/admin/audit-logs');assert.equal(auditReads.at(-1).query.query,'reviewer');assert.equal(auditReads.at(-1).query.via,'mcp');assert.equal(auditReads.at(-1).query.result,'denied');if(role==='user')assert.ok(auditReads.every(row=>row.query.org_id==='vo_demo'));
+   }
+   if(route==='/unauthorized-requests'){
+    await page.getByRole('link',{name:msg('Auth denials'),exact:true}).waitFor();
+    const trace=page.getByRole('button',{name:'thr_denied_demo',exact:true});
+    await trace.waitFor();
+    await page.getByRole('cell',{name:'key_disabled_demo',exact:true}).waitFor();
+    await page.getByRole('cell',{name:'401',exact:true}).waitFor();
+    assert.equal(await page.getByRole('columnheader',{name:msg('User prompt'),exact:true}).count(),0);
+    assert.equal(reads.findLast(row=>row.p==='/admin/unauthorized-requests').query.exclusive_end,'true');
+    await trace.click();
+    const dialog=page.getByRole('dialog');
+    await dialog.getByText('authentication_rejected',{exact:true}).waitFor();
+    assert.equal(await dialog.getByRole('heading',{name:msg('User messages'),exact:true}).count(),0);
+    assert.equal(reads.findLast(row=>row.p==='/admin/requests/thr_denied_demo').query.include,undefined);
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({state:'detached'});
    }
    if(route==='/request-trace'){
     const member=page.getByRole('cell',{name:'演示运营团队成员',exact:true});
@@ -642,13 +668,17 @@ await page.getByRole('link',{name:msg('Routing'),exact:true}).click();await page
   if(role==='super_admin')await checkCompactUI(page,address,output,locale,msg);
   await page.setViewportSize({width:390,height:844});await page.goto(address+'/organizations/vo_demo');await page.locator('main section.page').waitFor();assert.equal(await page.locator('body').evaluate(e=>e.scrollWidth>innerWidth+2),false,`${role} mobile overflows`);await page.getByRole('button',{name:msg('Open navigation'),exact:true}).click();await page.getByRole('navigation',{name:msg('Main navigation'),exact:true}).waitFor({state:'visible'});assert.equal(await page.locator('body').evaluate(e=>e.scrollWidth>innerWidth+2),false,`${locale}${role} mobile menu overflows`);assert.ok(await page.evaluate(()=>document.scrollingElement.scrollHeight<=innerHeight+1),'mobile document must not scroll');await page.screenshot({path:path.join(output,`${locale}-${role}-mobile.png`),fullPage:true});
   if(role==='user'){
-   for(const target of ['/models',modelRoute,'/providers','/provider-configuration','/request-trace']){await page.goto(address+target);await page.waitForURL('**/organizations');}
+   for(const target of ['/models',modelRoute,'/providers','/provider-configuration','/request-trace','/unauthorized-requests']){await page.goto(address+target);await page.waitForURL('**/organizations');}
   }else{
-   for(const target of ['/models',modelRoute,'/providers','/providers?tab=configuration&channel=demo','/directory','/organizations','/pricing','/upstream-pricing','/ledger','/audit-logs','/mcp-access','/request-trace',...(role==='super_admin'?['/users']:[])]){
+   for(const target of ['/models',modelRoute,'/providers','/providers?tab=configuration&channel=demo','/directory','/organizations','/pricing','/upstream-pricing','/ledger','/audit-logs','/mcp-access','/request-trace','/unauthorized-requests',...(role==='super_admin'?['/users']:[])]){
     await page.goto(address+target);await page.locator('main section.page').first().waitFor();
     if(target===modelRoute)await page.getByRole('heading',{name:msg('Candidate channels')}).waitFor();
     if(target==='/ledger')await page.getByRole('button',{name:msg('View details'),exact:true}).first().waitFor();
     if(target==='/providers')await page.getByRole('heading',{name:'demo',exact:true}).waitFor();
+    if(target==='/unauthorized-requests'){
+     await page.getByRole('cell',{name:'401',exact:true}).waitFor();
+     assert.ok(await page.getByLabel(msg('Start date'),{exact:true}).evaluate(input=>input.clientWidth>180));
+    }
     if(role==='super_admin'&&['/users','/organizations','/directory','/pricing','/upstream-pricing','/ledger','/mcp-access'].includes(target)){
      const label=target==='/users'?'Add administrator':target==='/organizations'?'Create virtual organization':target==='/pricing'?'Add price':target==='/upstream-pricing'?'Add upstream price':target==='/ledger'?'Add report adjustment':target==='/mcp-access'?'Create personal token':'Import directory';await page.getByRole('button',{name:msg(label),exact:true}).click();await page.getByRole('dialog').waitFor();assert.equal(await page.getByRole('dialog').evaluate(e=>e.scrollWidth>e.clientWidth+2),false,`${target} dialog overflow`);await page.screenshot({path:path.join(output,`${locale}-mobile-dialog-${target.slice(1)}.png`),fullPage:true});await page.keyboard.press('Escape');await page.getByRole('dialog').waitFor({state:'detached'});
     }

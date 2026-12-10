@@ -140,6 +140,8 @@ export const enterpriseZhCN: Record<string, string> = {
   "Apply rollback": "应用回滚",
   "and current configuration": "与当前配置",
   "Request traces": "请求追踪",
+  "Unauthorized requests": "未授权请求",
+  "Auth denials": "未授权请求",
   "Request ID": "请求 ID",
   "Gateway or upstream request ID": "网关或上游请求 ID",
   "Search": "查询",

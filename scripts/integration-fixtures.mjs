@@ -10,6 +10,11 @@ export const traceLogs=[
  {id:301,gateway_request_id:'thr_demo_retry',created_at:'2026-11-15T08:00:00Z',started_at:'2026-11-15T07:59:58Z',api_key_id:'key_demo',api_key_name:'演示员工',protocol:'openai',endpoint_key:'openai_responses',public_model:'demo-model',provider:'demo-alt',pool:'primary',account:'backup',status_code:200,latency_ms:1820,ttft_ms:440,attempt_count:2,fallback_used:true,error_type:'',charged_microcredits:'450000',request_tokens:10000,response_tokens:2000,total_tokens:12000,billing_status:'charged',usage_source:'reported'},
  {id:302,gateway_request_id:'thr_demo_failed',created_at:'2026-11-15T07:30:00Z',started_at:'2026-11-15T07:30:00Z',api_key_id:'key_demo',api_key_name:'演示员工',protocol:'openai',public_model:'demo-model',provider:'demo',pool:'primary',account:'main',status_code:503,latency_ms:30000,attempt_count:1,fallback_used:false,error_type:'upstream_unavailable',charged_microcredits:'0',request_tokens:0,response_tokens:0,total_tokens:0,billing_status:'not_charged'},
 ];
+const unauthorizedRequest={
+ id:401,gateway_request_id:'thr_denied_demo',created_at:'2026-11-16T04:00:03Z',started_at:'2026-11-16T04:00:03Z',
+ api_key_id:'key_disabled_demo',api_key_name:'',protocol:'openai',endpoint_key:'openai_embeddings',
+ status_code:401,error_type:'authentication_rejected',attempt_count:0,billing_status:'not_charged',
+};
 export function integrationFixture(url,role='super_admin'){
  const p=url.pathname;
  if(p==='/admin/audit-logs'){
@@ -17,6 +22,7 @@ export function integrationFixture(url,role='super_admin'){
   const limit=Number(q.get('limit'))||50,more=items.length>limit;items=items.slice(0,limit);return {items,has_more:more,next_cursor:more?String(items.at(-1).id):''};
  }
  if(p==='/admin/mcp-tokens')return {items:integrationTokens,available_scopes:role==='super_admin'?['read','ops','config','principals','org','directory','keys:reveal']:role==='platform_admin'?['read','ops','config','principals','org','keys:reveal']:['read','org']};
+ if(p==='/admin/unauthorized-requests')return {items:[unauthorizedRequest],total:1,limit:50,offset:0};
  if(p==='/admin/request-groups')return {items:[{
   group_id:301,api_key_id:'key_demo',api_key_name:'演示运营团队成员',last_called_at:traceLogs[0].started_at,
   protocol_label:'openai_responses',prompt_preview:'按门店汇总昨天的订单量和销售额。\n最后列出订单量最高的三家门店。',call_count:10,failure_count:1,
@@ -32,6 +38,9 @@ export function integrationFixture(url,role='super_admin'){
  if(p==='/admin/logs'){let items=traceLogs.filter(row=>(!url.searchParams.get('from')||new Date(row.created_at)>=new Date(url.searchParams.get('from')))&&(!url.searchParams.get('to')||new Date(row.created_at)<new Date(url.searchParams.get('to')))&&(!url.searchParams.get('provider')||row.provider===url.searchParams.get('provider'))&&(!url.searchParams.get('status')||(url.searchParams.get('status')==='failed'?row.status_code>=400:row.status_code<400)));const total=items.length,limit=Number(url.searchParams.get('limit'))||50,offset=Number(url.searchParams.get('offset'))||0;return {items:items.slice(offset,offset+limit),total,limit,offset};}
  if(p.startsWith('/admin/requests/')){
   const id=decodeURIComponent(p.split('/').at(-1));const log=traceLogs.find(row=>row.gateway_request_id===id)||traceLogs[0];
+  if(id===unauthorizedRequest.gateway_request_id)return {
+   request_id:id,request:unauthorizedRequest,decision:{auth:{result:'denied'}},attempts:[],
+  };
   const attempts=[{no:1,started_at:log.started_at,provider:'demo',pool:'primary',account:'main',upstream_model:'upstream-demo',data_region:'domestic',status:503,outcome:log.status_code===200?'retried':'final_failure',error_class:'upstream_5xx',duration_ms:320,header_ms:80,first_byte_ms:null,upstream_request_id:'up_demo_1',error_excerpt:'Upstream service unavailable',ambiguous:true,possible_charge:log.status_code===200,committed:false},...(log.status_code===200?[{no:2,started_at:'2026-11-15T07:59:59Z',provider:'demo-alt',pool:'primary',account:'backup',upstream_model:'upstream-demo',data_region:'domestic',status:200,outcome:'committed',duration_ms:1500,header_ms:100,first_byte_ms:440,upstream_request_id:'up_demo_2',ambiguous:false,committed:true}]:[])];
   const messages = id === 'thr_demo_retry'
    ? ['帮我看一下昨天的订单数据。','按门店汇总昨天的订单量和销售额。\n最后列出订单量最高的三家门店。']

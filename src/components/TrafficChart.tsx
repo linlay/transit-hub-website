@@ -2,14 +2,14 @@ import { modelColor } from "../lib/modelColor";
 import { Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { compactNumber, compactTokenCount, integer } from "../lib/format";
 import { useI18n } from "../lib/i18n";
-import type { TrafficBucket } from "../lib/types";
+import type { ModelTrafficBucket } from "../lib/types";
 import { useChartLayout } from "./chartLayout";
 
 const MAX_MODEL_SERIES = 8;
 const OTHER_MODELS_COLOR = "#64748b";
 
 type TrafficChartProps = {
-  items: TrafficBucket[];
+  items: ModelTrafficBucket[];
   animate?: boolean;
   rightAxisWidth?: number;
 };
@@ -24,8 +24,8 @@ type ModelSeries = {
 type TrafficChartRow = {
   bucket: string;
   requests: number;
-  total_tokens: number;
-  [key: string]: string | number;
+  total_tokens: number | null;
+  [key: string]: string | number | null;
 };
 
 export function TrafficChart({ items, animate = true, rightAxisWidth }: TrafficChartProps) {
@@ -80,7 +80,7 @@ export function TrafficChart({ items, animate = true, rightAxisWidth }: TrafficC
   );
 }
 
-function TrafficTooltip({ active, item, modelSeries }: { active?: boolean; item?: TrafficBucket; modelSeries: ModelSeries[] }) {
+function TrafficTooltip({ active, item, modelSeries }: { active?: boolean; item?: ModelTrafficBucket; modelSeries: ModelSeries[] }) {
   const { t } = useI18n();
   if (!active || !item) return null;
 
@@ -119,7 +119,9 @@ function TrafficTooltip({ active, item, modelSeries }: { active?: boolean; item?
             <tr>
               <th>{t("Total")}</th>
               <td>{integer(item.requests)}</td>
-              <td title={integer(item.total_tokens)}>{compactTokenCount(item.total_tokens)}</td>
+              <td title={item.total_tokens == null ? undefined : integer(item.total_tokens)}>
+                {item.total_tokens == null ? "—" : compactTokenCount(item.total_tokens)}
+              </td>
             </tr>
           </tfoot>
         </table>
@@ -128,7 +130,7 @@ function TrafficTooltip({ active, item, modelSeries }: { active?: boolean; item?
   );
 }
 
-function buildChartData(items: TrafficBucket[], otherLabel: string, unknownLabel: string, requestsLabel: string) {
+function buildChartData(items: ModelTrafficBucket[], otherLabel: string, unknownLabel: string, requestsLabel: string) {
   const totals = new Map<string, number>();
   for (const item of items) {
     for (const usage of item.models ?? []) {

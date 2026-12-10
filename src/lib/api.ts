@@ -165,10 +165,12 @@ export const api = {
     request<TrafficAnalytics>("/admin/traffic/analytics", { query: { ...query, include_options: false }, signal }),
   trafficOptions: (signal?: AbortSignal) =>
     request<TrafficOptions>("/admin/traffic/options", { signal }),
-  traffic: (query?: Record<string, string | number | boolean | undefined>) =>
-    request<ListResponse<TrafficBucket>>("/admin/traffic", { query }),
+  traffic: (query?: Record<string, string | number | boolean | undefined>, signal?: AbortSignal) =>
+    request<ListResponse<TrafficBucket>>("/admin/traffic", { query, signal }),
   logs: (query?: Record<string, string | number | boolean | undefined>) =>
     request<ListResponse<RequestLog>>("/admin/logs", { query }),
+  unauthorizedRequests: (query: RequestOptions["query"], signal?: AbortSignal) =>
+    request<ListResponse<RequestLog>>("/admin/unauthorized-requests", { query, signal }),
   requestGroups: (query: RequestOptions["query"]) =>
     request<TracePage<TraceGroup>>("/admin/request-groups", { query }),
   requestGroupCalls: (groupID: number, query: RequestOptions["query"]) =>

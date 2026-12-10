@@ -153,6 +153,10 @@ export type TrafficModelUsage = {
   total_tokens: number;
 };
 
+export type ModelTrafficBucket = Pick<TrafficBucket, "bucket" | "requests" | "models"> & {
+  total_tokens: number | null;
+};
+
 export type Overview = {
   total_requests: number;
   total_tokens: number;
@@ -169,6 +173,7 @@ export type Overview = {
     deleted: number;
   };
   recent_traffic: TrafficBucket[];
+  successful_traffic?: ModelTrafficBucket[] | null;
   risk_keys: Array<{
     id: string;
     name: string;

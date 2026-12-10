@@ -35,6 +35,7 @@ const Ledger = React.lazy(() => import("./pages/Ledger").then(module => ({ defau
 const AuditLogs = React.lazy(() => import("./pages/AuditLogs").then(module => ({ default: module.AuditLogs })));
 const MCPAccess = React.lazy(() => import("./pages/MCPAccess").then(module => ({ default: module.MCPAccess })));
 const RequestTrace = React.lazy(() => import("./pages/RequestTrace").then(module => ({ default: module.RequestTrace })));
+const UnauthorizedRequests = React.lazy(() => import("./pages/RequestTrace").then(module => ({ default: module.UnauthorizedRequests })));
 const LoginTicket = React.lazy(() => import("./pages/Enterprise").then(module => ({ default: module.LoginTicket })));
 const UpstreamPricing = React.lazy(() => import("./pages/UpstreamPricing").then(module => ({ default: module.UpstreamPricing })));
 const Routing = React.lazy(() => import("./pages/Enterprise").then(module => ({ default: module.Routing })));
@@ -107,6 +108,7 @@ function App() {
                     <Route path="/mcp-access" element={<MCPAccess />} />
                     <Route path="/provider-configuration" element={<Navigate to="/providers?tab=configuration" replace />} />
                     <Route path="/request-trace" element={<RequestTrace />} />
+                    <Route path="/unauthorized-requests" element={<UnauthorizedRequests />} />
                     <Route path="/upstream-pricing" element={<UpstreamPricing />} />
                     <Route path="/routing" element={<Navigate to="/models" replace />} />
 <Route path="/budget-alerts" element={<BudgetAlerts />} />

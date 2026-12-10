@@ -138,6 +138,73 @@ export function RequestTrace(){
  }}/>}</section>;
 }
 
+export function UnauthorizedRequests() {
+ const {t,locale}=useI18n();
+ const [params,setParams]=useSearchParams();
+ const [sort,setSort]=useTableSort<"started_at">();
+ const today=localDay();
+ const from=params.get('from')??today;
+ const through=params.get('through')??today;
+ const selected=params.get('request_id')??'';
+ const offset=Math.max(0,Number.parseInt(params.get('offset')??'',10)||0);
+ const valid=validDay(from)&&validDay(through)&&from<=through;
+ const filters=valid?{
+  from:new Date(`${from}T00:00:00`).toISOString(),
+  to:new Date(`${nextDay(through)}T00:00:00`).toISOString(),
+  exclusive_end:true,limit:pageSize,offset,sort:'started_at',dir:sort?.dir??'desc',
+ }:undefined;
+ const logs=useQuery({
+  queryKey:['unauthorized-requests',filters],
+  queryFn:({signal})=>api.unauthorizedRequests(filters,signal),
+  enabled:valid,
+ });
+ const rows=logs.data?.items??[];
+
+ function update(key:string,value:string) {
+  setParams(current=>{
+   const next=new URLSearchParams(current);
+   if(value)next.set(key,value);else next.delete(key);
+   if(key==='from'||key==='through')next.delete('offset');
+   return next;
+  },{replace:true});
+ }
+ function toggleTimeSort(key:"started_at",direction:"asc"|"desc") {
+  setSort(key,direction);
+  update('offset','');
+ }
+ usePageActions(<RefreshButton disabled={!valid} isRefreshing={logs.isFetching} onClick={()=>logs.refetch()}/>,
+  [valid,logs.isFetching,logs.refetch]);
+
+ return <section className="page list-page enterprise-page finance-page integration-page request-trace-page">
+  <section className="panel">
+   <div className="finance-toolbar">
+    <Field label={t('Start date')}><DateInput type="date" value={from} onChange={e=>update('from',e.target.value)}/></Field>
+    <Field label={t('End date')}><DateInput type="date" value={through} onChange={e=>update('through',e.target.value)}/></Field>
+   </div>
+   {!valid&&<p role="alert" className="error-text">{t('Choose a valid date range.')}</p>}
+   <QueryFeedback query={logs}/>
+   <div className="table-wrap"><table><thead><tr>
+    <SortHeader sort={sort} sortKey="started_at" onSort={toggleTimeSort}>{t('Time')}</SortHeader>
+    <th>{t('Status')}</th><th>{t('Protocol')}</th>
+    <th>{t('Member')}</th><th>{t('API Key ID')}</th><th>{t('Request ID')}</th>
+   </tr></thead><tbody>
+    {rows.map(row=><tr key={row.id}>
+     <td>{fullDate(row.started_at??row.created_at,locale)}</td>
+     <td><span className="pill danger">{row.status_code}</span></td>
+     <ProtocolCell value={row.endpoint_key||row.protocol} protocol={row.protocol}/>
+     <td>{row.api_key_name?.trim()||'—'}</td><td><code>{row.api_key_id||'—'}</code></td>
+     <td>{row.gateway_request_id?<button type="button" className="trace-request-link" title={t('View trace')}
+      onClick={()=>update('request_id',row.gateway_request_id??'')}>{row.gateway_request_id}</button>:'—'}</td>
+    </tr>)}
+    {!rows.length&&logs.isSuccess&&<tr><td colSpan={6} className="muted-cell">{t('No requests match these filters.')}</td></tr>}
+   </tbody></table></div>
+   <TablePagination offset={offset} limit={pageSize} count={rows.length} total={logs.data?.total}
+    pending={logs.isFetching} onPageChange={value=>update('offset',value?String(value):'')} alwaysShow/>
+  </section>
+  {selected&&<RequestTraceDialog key={selected} requestID={selected} includePrompts={false} onClose={()=>update('request_id','')}/>}
+ </section>;
+}
+
 function TraceMemberResults({search,onClose,onSelect}:{search:string;onClose:()=>void;onSelect:(id:string)=>void}){
  const {t}=useI18n();
  const members=useQuery({
@@ -205,11 +272,13 @@ function GroupCallsDialog({group,filters,onClose,onTrace}:{
  </div></ManagementDialog>;
 }
 
-function RequestTraceDialog({requestID,onClose,onSearchMember}:{requestID:string;onClose:()=>void;onSearchMember:()=>void}){
+function RequestTraceDialog({requestID,onClose,onSearchMember,includePrompts=true}:{
+ requestID:string;onClose:()=>void;onSearchMember?:()=>void;includePrompts?:boolean;
+}){
  const {t,locale}=useI18n();
  const trace=useQuery({
-  queryKey:['request-trace-user-prompts',requestID],
-  queryFn:()=>request<RequestTraceDetail>(`/admin/requests/${encodeURIComponent(requestID)}?include=user_prompts`),
+  queryKey:['request-trace-detail',requestID,includePrompts],
+  queryFn:()=>request<RequestTraceDetail>(`/admin/requests/${encodeURIComponent(requestID)}${includePrompts?'?include=user_prompts':''}`),
   gcTime:0,
  });
  const data=trace.data,logical=asRecord(data?.request),decision=asRecord(data?.decision),auth=asRecord(decision.auth),routing=asRecord(decision.routing),pin=asRecord(routing.pin),candidates=asList(routing.candidates).map(asRecord),attempts=asList(data?.attempts).map(asRecord);
@@ -227,9 +296,9 @@ function RequestTraceDialog({requestID,onClose,onSearchMember}:{requestID:string
   {data&&<CopyValueButton value={String(data.request_id??requestID)} label={t('Copy request ID')}/>}
  </div>
  {missing?<div><p role="status">{t('No request matched this ID. Check the full gateway or upstream request ID.')}</p>
-  <button type="button" className="icon-text" onClick={onSearchMember}>{t('Search members')}</button></div>:<QueryFeedback query={trace}/>}
+  {onSearchMember&&<button type="button" className="icon-text" onClick={onSearchMember}>{t('Search members')}</button>}</div>:<QueryFeedback query={trace}/>}
  {data&&<>
- <section className="trace-messages">
+ {includePrompts&&<section className="trace-messages">
   <h3>{t('User messages')}</h3>
   <div className="trace-message-scroll" role="region" aria-label={t('User messages')} tabIndex={prompts.length ? 0 : undefined}>
    {message(prompts[prompts.length-1])}
@@ -238,7 +307,7 @@ function RequestTraceDialog({requestID,onClose,onSearchMember}:{requestID:string
     <ol>{prompts.slice(0,-1).map((content,index)=><li key={index}>{message(content)}</li>)}</ol>
    </details>}
   </div>
- </section>
+ </section>}
  <dl className="trace-facts">{[['Model',String(logical.public_model??decision.model??'—')],['Member',String(logical.api_key_name??auth.principal_name??'—')],['Time',fullDate(logical.started_at??logical.created_at,locale)],['Channel',String(logical.provider||'—')],['Latency',millis(logical.latency_ms)],...(logical.protocol==='dashscope_asr'?[['Audio seconds',String(logical.audio_seconds??'—')]]:[]),['First byte',millis(logical.ttft_ms)],['Spend (Credits)',logical.charged_microcredits!=null?`${credits(logical.charged_microcredits)} Credits`:'—'],['Billing status',t(enterpriseValueLabel(logical.billing_status))]].map(([label,value])=><div key={label}><dt>{t(label)}</dt><dd>{value}</dd></div>)}</dl>
  {Boolean(logical.error_type)&&<p className="error-text">{t('Request error')}: <RecordValue value={logical.error_type}/></p>}
  <details className="trace-section"><summary>{t('Routing decision')} <span>{candidates.length}</span></summary><div className="route-current"><span>{t('Pinned route')}: {pin.provider?`${pin.provider} / ${pin.pool??'—'}`:t('None')}</span><span>{t('Session affinity')}: {routing.affinity?String(routing.affinity):t('None')}</span></div>

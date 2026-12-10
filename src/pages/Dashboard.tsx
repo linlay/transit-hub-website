@@ -11,7 +11,7 @@ import { APIError, api, isTelemetryError } from "../lib/api";
 import { compactNumber, compactTokenCount, creditAmount, integer, percent, percentValue } from "../lib/format";
 import { useI18n } from "../lib/i18n";
 import { PAGE_REFETCH_INTERVAL_MS } from "../lib/query";
-import type { TrafficBucketName } from "../lib/types";
+import type { Overview, TrafficBucketName } from "../lib/types";
 
 const DashboardCharts = lazy(() => import("../components/DashboardCharts"));
 
@@ -70,7 +70,8 @@ export function Dashboard() {
 
       {/* Load the chart library alongside the data, without blocking the cards. */}
       {!telemetryUnavailable ? <Suspense fallback={data ? <section className="panel" role="status">{t("Loading...")}</section> : null}>
-        <DashboardCharts items={data?.recent_traffic} bucket={bucket} onBucketChange={setBucket} />
+        <DashboardCharts items={data?.recent_traffic} successfulTraffic={data?.successful_traffic ?? []}
+          bucket={bucket} onBucketChange={setBucket} />
       </Suspense> : null}
 
       <ChannelHealth ready={Boolean(data)} />
@@ -117,23 +118,41 @@ export function Dashboard() {
 }
 
 async function loadDashboard(range: DashboardRange, bucket: TrafficBucketName, signal: AbortSignal) {
+  let dashboard: Overview | undefined;
   try {
-    return await api.dashboard({ range, bucket }, signal);
+    dashboard = await api.dashboard({ range, bucket }, signal);
   } catch (error) {
     if (!(error instanceof APIError) || error.status !== 404) throw error;
   }
+  if (dashboard && (dashboard.successful_traffic != null || dashboard.degraded_components?.includes("telemetry"))) {
+    return dashboard;
+  }
   const dates = dashboardRangeQuery(range);
-  const [overview, traffic] = await Promise.all([
+  const success = api.traffic({ bucket, ...dates, status: "success", timezone_offset: 480 }, signal).catch((error) => {
+    if (!isTelemetryError(error)) throw error;
+    return null;
+  });
+  if (dashboard) {
+    const traffic = await success;
+    return {
+      ...dashboard,
+      successful_traffic: traffic?.items ?? [],
+      degraded_components: traffic ? dashboard.degraded_components : [...(dashboard.degraded_components ?? []), "telemetry"],
+    };
+  }
+  const [overview, traffic, successful] = await Promise.all([
     api.overview(dates),
-    api.traffic({ bucket, ...dates }).catch((error) => {
+    api.traffic({ bucket, ...dates, timezone_offset: 480 }, signal).catch((error) => {
       if (!isTelemetryError(error)) throw error;
       return null;
     }),
+    success,
   ]);
   return {
     ...overview,
     recent_traffic: traffic?.items ?? [],
-    degraded_components: traffic ? overview.degraded_components : [...(overview.degraded_components ?? []), "telemetry"],
+    successful_traffic: successful?.items ?? [],
+    degraded_components: traffic && successful ? overview.degraded_components : [...(overview.degraded_components ?? []), "telemetry"],
   };
 }
 
@@ -143,8 +162,9 @@ function dashboardRangeQuery(range: DashboardRange) {
   const now = new Date();
   let from: Date;
   if (range === "today") {
-    from = new Date(now);
-    from.setHours(0, 0, 0, 0);
+    const offset = 8 * 60 * 60 * 1000;
+    const localDate = new Date(now.getTime() + offset).toISOString().slice(0, 10);
+    from = new Date(`${localDate}T00:00:00+08:00`);
   } else {
     const days = range === "7d" ? 7 : 30;
     from = new Date(now.getTime() - days * 24 * 60 * 60 * 1000);

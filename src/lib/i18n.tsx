@@ -224,6 +224,7 @@ const zhCN: Record<string, string> = {
   "Recent traffic": "近期流量",
   "Requests and tokens by {bucket}": "按{bucket}统计请求数和词元",
   "Requests by model and tokens by {bucket}": "按{bucket}统计各模型请求数和词元",
+  "Successful requests by model and tokens by {bucket}": "按{bucket}统计各模型的成功请求数和词元",
   "Requests by model and total tokens": "各模型请求数与总词元",
   "Activity and spend": "活跃度和花费",
   "Active API keys": "活跃 API 密钥数",
