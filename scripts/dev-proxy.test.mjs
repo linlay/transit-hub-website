@@ -31,7 +31,7 @@ try {
     const proxy = loaded.config.server.proxy;
     const match = pathname => Object.entries(proxy).find(([key]) => key.startsWith("^") ? new RegExp(key).test(pathname) : pathname.startsWith(key));
     for (const endpoint of [
-      "/mcp", "/mcp?session=demo", "/admin/auth/me", "/api/me", "/v1/models", "/bailian/v1/test", "/minimax/v1/test",
+      "/admin/auth/me", "/api/me", "/v1/models", "/bailian/v1/test", "/minimax/v1/test",
       "/v2/video_generation", "/v2/query/video_generation/test",
     ]) {
       const matched = match(prefix + endpoint);
@@ -49,7 +49,9 @@ try {
     });
     try {
       await vite.listen();
-      for (const endpoint of ["/anthropic/v1/models", "/anthropic/v1/models?limit=20", "/anthropic/v1/models/demo"]) {
+      for (const endpoint of [
+        "/mcp", "/mcp?session=demo", "/anthropic/v1/models", "/anthropic/v1/models?limit=20", "/anthropic/v1/models/demo",
+      ]) {
         const response = await fetch(`http://127.0.0.1:${vite.httpServer.address().port}${prefix}${endpoint}`);
         assert.equal(response.status, 200);
         assert.equal(await response.text(), endpoint, `wrong upstream path: ${prefix}${endpoint}`);
@@ -72,8 +74,11 @@ try {
     } finally {
       await vite.close();
     }
-    for (const page of ["/mcp-access", "/api-keys", "/organizations", "/routing", "/anthropic/v1/models-extra"]) {
-      assert.equal(match(prefix + page), undefined, `SPA page was proxied: ${prefix}${page}`);
+    for (const pathname of [
+      "/mcp/", "/mcp/extra", "/mcp/extra?session=demo", "/mcp-access",
+      "/api-keys", "/organizations", "/routing", "/anthropic/v1/models-extra",
+    ]) {
+      assert.equal(match(prefix + pathname), undefined, `unexpected proxy: ${prefix}${pathname}`);
     }
   }
   console.log("Vite proxy path boundaries, subpaths and configurable target passed.");

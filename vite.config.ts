@@ -31,8 +31,11 @@ export default defineConfig(({ mode }) => {
   const apiBaseUrl = normalizeApiBaseUrl(env.VITE_API_BASE_URL, baseUrl);
   const stripApiBaseUrl = apiBaseUrl ? new RegExp(`^${escapeRegExp(apiBaseUrl)}`) : null;
   const devProxyTarget = env.VITE_DEV_PROXY_TARGET?.trim() || "http://localhost:8080";
-  // Match API path segments, so /mcp does not capture the /mcp-access SPA page.
-  const proxyPath = (path: string) => `^${escapeRegExp(`${apiBaseUrl}${path}`)}(?:/|\\?|$)`;
+  const proxyPath = (path: string) => {
+    // Nginx and the gateway match /mcp exactly, allowing only a query string.
+    const boundary = path === "/mcp" ? "(?:\\?|$)" : "(?:/|\\?|$)";
+    return `^${escapeRegExp(`${apiBaseUrl}${path}`)}${boundary}`;
+  };
   const rewriteProxyPath = (path: string) => (stripApiBaseUrl ? path.replace(stripApiBaseUrl, "") : path);
 
   return {
