@@ -12,12 +12,14 @@ NGINX_CONF="$TMP_DIR/nginx/default.conf"
 check_model_api_locations() {
   prefix="$1"
   upstream="$2"
-  for version in v1beta v2; do
-    sed -n "\|location ${prefix}/${version}/ {|,\|^    }|p" "$NGINX_CONF" > "$TMP_DIR/model-api-location"
-    grep -F "proxy_pass $upstream/$version/;" "$TMP_DIR/model-api-location" >/dev/null
+  for path in v1 v1beta v2 anthropic/v1/models; do
+    sed -n "\|location ${prefix}/${path}/ {|,\|^    }|p" "$NGINX_CONF" > "$TMP_DIR/model-api-location"
+    grep -F "proxy_pass $upstream/$path/;" "$TMP_DIR/model-api-location" >/dev/null
     grep -F 'proxy_buffering off;' "$TMP_DIR/model-api-location" >/dev/null
     grep -F 'proxy_read_timeout 3600s;' "$TMP_DIR/model-api-location" >/dev/null
   done
+  sed -n "\|location = ${prefix}/anthropic/v1/models {|,\|^    }|p" "$NGINX_CONF" > "$TMP_DIR/model-api-location"
+  grep -F "proxy_pass $upstream/anthropic/v1/models;" "$TMP_DIR/model-api-location" >/dev/null
 }
 
 mkdir -p "$DIST_SOURCE/assets"

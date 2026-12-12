@@ -137,10 +137,14 @@ EOF
 
 write_model_api_locations() {
   prefix="$1"
-  for version in v1 v1beta v2; do
+  for path in v1/ v1beta/ v2/ anthropic/v1/models anthropic/v1/models/; do
+    case "$path" in
+      */) location="${prefix}/${path}" ;;
+      *)  location="= ${prefix}/${path}" ;;
+    esac
     cat <<EOF
-    location ${prefix}/${version}/ {
-        proxy_pass ${TRANSIT_HUB_UPSTREAM}/${version}/;
+    location ${location} {
+        proxy_pass ${TRANSIT_HUB_UPSTREAM}/${path};
 EOF
     write_proxy_headers
     write_upgrade_headers

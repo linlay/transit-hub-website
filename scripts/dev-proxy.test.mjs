@@ -5,7 +5,7 @@ import {createHash} from "node:crypto";
 import {once} from "node:events";
 import { createServer, loadConfigFromFile } from "vite";
 
-const supplier = http.createServer();
+const supplier = http.createServer((req, res) => res.end(req.url));
 supplier.on("upgrade", (req, socket) => {
   assert.equal(req.url, "/bailian/api-ws/v1/inference");
   const accept = createHash("sha1")
@@ -44,10 +44,16 @@ try {
     assert.equal(match(asr)?.[1].rewrite(asr), "/bailian/api-ws/v1/inference");
     const vite = await createServer({
       configFile: path.resolve("vite.config.ts"),
+      optimizeDeps: { noDiscovery: true, include: [] },
       server: {host: "127.0.0.1", port: 0, hmr: false},
     });
     try {
       await vite.listen();
+      for (const endpoint of ["/anthropic/v1/models", "/anthropic/v1/models?limit=20", "/anthropic/v1/models/demo"]) {
+        const response = await fetch(`http://127.0.0.1:${vite.httpServer.address().port}${prefix}${endpoint}`);
+        assert.equal(response.status, 200);
+        assert.equal(await response.text(), endpoint, `wrong upstream path: ${prefix}${endpoint}`);
+      }
       await new Promise((resolve, reject) => {
         const req = http.request({
           host: "127.0.0.1", port: vite.httpServer.address().port, path: asr,
@@ -66,7 +72,7 @@ try {
     } finally {
       await vite.close();
     }
-    for (const page of ["/mcp-access", "/api-keys", "/organizations", "/routing"]) {
+    for (const page of ["/mcp-access", "/api-keys", "/organizations", "/routing", "/anthropic/v1/models-extra"]) {
       assert.equal(match(prefix + page), undefined, `SPA page was proxied: ${prefix}${page}`);
     }
   }

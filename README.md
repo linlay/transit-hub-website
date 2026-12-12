@@ -35,7 +35,7 @@ npm run dev
 http://localhost:5173
 ```
 
-开发态 Vite 会把当前 API 前缀下的 `/admin`、`/api`、`/v1` 代理到 `http://localhost:8080`。如果本地后端监听端口不同，请同步调整 `vite.config.ts`。
+开发态 Vite 默认把当前 API 前缀下的 `/admin`、`/api`、`/v1` 和 `/anthropic/v1/models` 等路径代理到 `http://localhost:8080`。可通过 `VITE_DEV_PROXY_TARGET` 指定后端地址。
 
 ## 构建
 
@@ -164,6 +164,7 @@ podman compose ps
 - 前端默认使用同源 API 调用管理接口；根路径部署时请求 `/admin`，子路径部署且未覆盖 API base 时请求 `/{VITE_BASE_URL}/admin`。
 - 只在 API 前缀需要与页面基础路径不一致时设置 `VITE_API_BASE_URL`。
 - Nginx 容器内的 API location 默认跟随 `NGINX_BASE_URL`；未设置 `NGINX_BASE_URL` 时跟随公网 API 前缀。
+- Vite 和 Nginx 都会转发 Anthropic 模型列表 `GET /anthropic/v1/models` 和详情 `GET /anthropic/v1/models/{model_id}`。例如 API 前缀为 `/gateway` 时，`/gateway/anthropic/v1/models?limit=20` 转发为 `/anthropic/v1/models?limit=20`。同源访问沿用后端的客户端鉴权，无需更改管理站的 CORS 或 Cookie 设置。
 - 登录态由后端 HttpOnly Cookie 维护，前端请求会携带 `credentials: "include"`。
 - 如果 website 前面有 HTTPS 域名，后端 `.env` 通常需要设置 `CORS_ALLOWED_ORIGINS=https://your-domain.example.com` 和 `COOKIE_SECURE=true`。
 

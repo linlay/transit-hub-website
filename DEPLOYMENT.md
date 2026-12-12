@@ -199,6 +199,8 @@ spec:
 | `/transit-hub/admin/login` | `/admin/login` |
 | `/transit-hub/api/...` | `/api/...` |
 | `/transit-hub/v1/...` | `/v1/...` |
+| `/transit-hub/anthropic/v1/models?limit=20` | `/anthropic/v1/models?limit=20` |
+| `/transit-hub/anthropic/v1/models/{model_id}` | `/anthropic/v1/models/{model_id}` |
 
 因此 website Deployment 必须这样配置：
 
