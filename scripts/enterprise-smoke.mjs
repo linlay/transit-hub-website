@@ -66,6 +66,7 @@ try{
    window.Date=FixtureDate;
   },locale);
   const errors=[];const writes=[];const reads=[];
+  const demoAccount={name:'main',weight:1,enabled:false,disabled_reason:'billing_error',failure_count:3,next_recovery_check_at:'2026-11-16T04:05:00Z',circuit:{state:'closed'}};
   let releaseTrafficOptions, releaseOverview, releaseCharts;
   const overviewReady = new Promise(resolve => {releaseOverview=resolve;});
   const chartsReady = new Promise(resolve => {releaseCharts=resolve;});
@@ -105,7 +106,7 @@ try{
    else if(p.endsWith('/admins'))data={items:[{name:'组织负责人',subject:'staff-01',appointed_at:'2026-11-11T00:00:00Z'}]};
    else if(p==='/admin/models')data={items:[model,otherModel]};
    else if(p==='/admin/models/detail')data=url.searchParams.get('protocol')==='anthropic'?otherModel:model;
-   else if(p==='/admin/providers')data={providers:[{name:'demo',protocol:'openai',base_url:'https://example.invalid',default_pool:'primary',models:[{public:'demo-model',upstream:'upstream-demo',pool:'primary'}],pools:[{name:'primary',accounts:[{name:'main',weight:1,enabled:true,circuit:{state:'closed'}}]}]}]};
+   else if(p==='/admin/providers')data={providers:[{name:'demo',protocol:'openai',base_url:'https://example.invalid',default_pool:'primary',models:[{public:'demo-model',upstream:'upstream-demo',pool:'primary'}],pools:[{name:'primary',accounts:[demoAccount]}]}]};
    else if(p==='/admin/departments')data={items:[{id:'company',parent_id:'',name:'示例公司',path:'/示例公司',employee_count:0},{id:'rd',parent_id:'company',name:'研发部',path:'/示例公司/研发部',employee_count:0},{id:'team',parent_id:'rd',name:'平台组',path:'/示例公司/研发部/平台组',employee_count:1}]};
    else if(p==='/admin/employees')data={items:!url.searchParams.get('department_id')||url.searchParams.get('department_id')==='team'?[employee]:[]};
    else if(p==='/admin/managed-people')data={items:[personal]};
@@ -133,6 +134,13 @@ try{
     data={items:limit?items.slice(offset,offset+limit):items,total:items.length,offset,limit};
    }
    if(request.method()!=='GET'){const body=request.postData()?request.postDataJSON():{};writes.push({p,body});data={applied:body?.dry_run===false,preview:{before:null,after:body},audit_id:1};if(p==='/admin/mcp-tokens'&&request.method()==='POST')data={token:syntheticToken,record:{id:'mcp_new_demo',name:body.name,scopes:body.scopes,expires_at:'2030-12-01T00:00:00Z'}};}
+   if(request.method()==='PATCH'&&p==='/admin/providers/demo/pools/primary/accounts/main'){
+    demoAccount.enabled=request.postDataJSON().enabled;
+    demoAccount.disabled_reason=demoAccount.enabled?undefined:'manual';
+    delete demoAccount.next_recovery_check_at;
+    demoAccount.failure_count=0;
+    data={provider:'demo',pool:'primary',account:'main',enabled:demoAccount.enabled};
+   }
    if(request.method()==='PATCH'&&p==='/admin/api-keys/'+employeeKey.id){
     employeeKey={...employeeKey,status:writes.at(-1).body.status};
     data=employeeKey;
@@ -592,6 +600,15 @@ await page.getByRole('link',{name:msg('Routing'),exact:true}).click();await page
     assert.deepEqual(await pools.locator('tbody td:nth-child(n+4):nth-child(-n+6)').evaluateAll(cells=>cells.map(cell=>getComputedStyle(cell).textAlign)),['right','right','right']);
     assert.equal(await page.locator('.channel-navigation').count(),0);
     await page.screenshot({path:path.join(output,`${locale}-${role}-channel-status.png`),fullPage:true});
+    await page.getByText(locale==='zh-CN'?'探测成功后自动启用':'A successful probe re-enables this account.').waitFor();
+    assert.ok(await page.locator('.provider-account-status-detail').evaluateAll(nodes=>nodes.every(node=>node.scrollWidth<=node.clientWidth+1)));
+    const keepDisabled=page.getByRole('button',{name:msg('Keep disabled'),exact:true});
+    await keepDisabled.click();
+    await page.getByText(msg('Manually disabled'),{exact:true}).waitFor();
+    assert.deepEqual(writes.at(-1),{p:'/admin/providers/demo/pools/primary/accounts/main',body:{enabled:false}});
+    assert.equal(await keepDisabled.count(),0);
+    await page.getByRole('switch').click();
+    await page.locator('.provider-account-switch[aria-checked="true"]').waitFor();
     await page.getByRole('link',{name:msg('View configuration for {channel}',{channel:'demo'}),exact:true}).click();
     await page.waitForURL('**/providers?tab=configuration&channel=demo');
     await page.getByRole('dialog').waitFor();

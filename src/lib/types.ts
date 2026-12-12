@@ -360,6 +360,7 @@ export type ProviderSnapshot = {
         weight: number;
         enabled?: boolean;
         disabled_reason?: "manual" | "billing_error" | "authentication_error";
+        next_recovery_check_at?: string;
         failure_count?: number;
         circuit: Record<string, unknown>;
       }>;

@@ -229,7 +229,7 @@ export function Providers({ onConfigure }: { onConfigure: () => void }) {
                       <tr key={`${pool}:${account.name}`}>
                         <td>{pool}</td>
                         <td>{account.name}</td>
-                        <td><ProviderAccountStatusControl provider={provider.name} pool={pool} account={account.name} enabled={account.enabled !== false} reason={account.disabled_reason} failureCount={account.failure_count} /></td>
+                        <td><ProviderAccountStatusControl provider={provider.name} pool={pool} account={account.name} enabled={account.enabled !== false} reason={account.disabled_reason} failureCount={account.failure_count} nextCheck={account.next_recovery_check_at} /></td>
                         <td className="numeric">{telemetryUnavailable ? t("Unavailable") : integer(accountUsage.requests)}</td>
                         <td className="numeric">{telemetryUnavailable ? t("Unavailable") : compactTokenCount(accountUsage.total_tokens)}</td>
                         <td className="numeric">{account.weight}</td>

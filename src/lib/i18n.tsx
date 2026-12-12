@@ -282,6 +282,8 @@ const zhCN: Record<string, string> = {
   "Disable account": "停用账号",
   "Account availability": "账号启用状态",
   "Manually disabled": "手动停用",
+  "Next check {time}. A successful probe re-enables this account.": "下次检查 {time}，探测成功后自动启用。",
+  "Keep disabled": "保持停用",
   "Auto-disabled: billing issue (3 failures)": "自动停用：余额或账单问题（连续 3 次）",
   "Auto-disabled: invalid credentials (3 failures)": "自动停用：凭据失效（连续 3 次）",
   "Account failures: {count}/3": "账号错误：{count}/3",

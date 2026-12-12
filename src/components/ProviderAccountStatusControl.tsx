@@ -2,6 +2,7 @@ import { useId } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { api } from "../lib/api";
+import { dateTime } from "../lib/format";
 import { useI18n } from "../lib/i18n";
 import type { ProviderSnapshot } from "../lib/types";
 
@@ -12,14 +13,15 @@ type Props = {
   enabled: boolean;
   reason?: string;
   failureCount?: number;
+  nextCheck?: string;
 };
 
-export function ProviderAccountStatusControl({ provider, pool, account, enabled, reason, failureCount = 0 }: Props) {
+export function ProviderAccountStatusControl({ provider, pool, account, enabled, reason, failureCount = 0, nextCheck }: Props) {
   const { t } = useI18n();
   const client = useQueryClient();
   const descriptionId = useId();
   const update = useMutation({
-    mutationFn: () => api.setProviderAccountEnabled(provider, pool, account, !enabled),
+    mutationFn: (value: boolean) => api.setProviderAccountEnabled(provider, pool, account, value),
     onSuccess: async (result) => {
       client.setQueryData<ProviderSnapshot>(["providers"], (current) => current && ({
         ...current,
@@ -31,6 +33,7 @@ export function ProviderAccountStatusControl({ provider, pool, account, enabled,
               ...entryAccount,
               enabled: result.enabled,
               disabled_reason: result.enabled ? undefined : "manual",
+              next_recovery_check_at: undefined,
               failure_count: 0,
             }),
           }),
@@ -58,7 +61,7 @@ export function ProviderAccountStatusControl({ provider, pool, account, enabled,
           aria-describedby={detail ? descriptionId : undefined}
           title={t(enabled ? "Disable account" : "Enable account")}
           disabled={update.isPending}
-          onClick={() => update.mutate()}
+          onClick={() => update.mutate(!enabled)}
         >
           <span className="provider-account-track">
             <span className="provider-account-thumb">{update.isPending ? <Loader2 size={8} className="spin" aria-hidden /> : null}</span>
@@ -66,6 +69,10 @@ export function ProviderAccountStatusControl({ provider, pool, account, enabled,
         </button>
       </div>
       {detail ? <small id={descriptionId} className="provider-account-status-detail">{detail}</small> : null}
+      {!enabled && nextCheck && reason !== "manual" ? <>
+        <small className="provider-account-status-detail">{t("Next check {time}. A successful probe re-enables this account.", { time: dateTime(nextCheck) })}</small>
+        <button type="button" disabled={update.isPending} onClick={() => update.mutate(false)}>{t("Keep disabled")}</button>
+      </> : null}
       {update.isError ? <small role="alert" className="error-text">{update.error.message}</small> : null}
     </div>
   );

@@ -1499,7 +1499,7 @@ td small {
 
 .provider-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
   gap: 18px;
 }
 
@@ -1507,9 +1507,9 @@ td small {
 .provider-pool-tests { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
 .provider-pool-test { display: inline-flex; align-items: center; gap: 6px; }
 .provider-pool-test > span { color: var(--color-text-muted); font-size: 12px; }
-.provider-account-status { display: grid; gap: 4px; min-width: 32px; }
+.provider-account-status { display: grid; justify-items: center; gap: 4px; min-width: 32px; }
 .provider-account-status-main { display: flex; align-items: center; justify-content: center; }
-.provider-account-status-detail { color: var(--color-text-muted); max-width: 190px; line-height: 1.4; }
+.provider-account-status-detail { color: var(--color-text-muted); min-width: 124px; max-width: 164px; white-space: normal; text-align: center; line-height: 1.4; }
 .provider-account-switch {
   display: grid;
   place-items: center;
