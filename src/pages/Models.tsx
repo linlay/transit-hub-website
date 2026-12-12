@@ -12,6 +12,7 @@ import { usePageActions } from "../components/Layout";
 import { RefreshButton } from "../components/RefreshButton";
 import { ResponsiveFilters } from "../components/ResponsiveFilters";
 import { api } from "../lib/api";
+import { modelTypeLabel, modelTypeLabels } from "../lib/enterprise-labels";
 import { useI18n } from "../lib/i18n";
 import { PAGE_REFETCH_INTERVAL_MS } from "../lib/query";
 import type { AdminModel } from "../lib/types";
@@ -92,14 +93,11 @@ export function Models() {
               <option value="dashscope_tts">DashScope TTS</option>
               <option value="dashscope_asr">DashScope ASR</option>
               <option value="minimax_tts">MiniMax TTS</option>
+              <option value="minimax_video_v2">MiniMax Video V2</option>
             </Select>
             <Select aria-label={t("Filter by model type")} value={type} onChange={(event) => setFilter("type", event.target.value)}>
               <option value="">{t("All model types")}</option>
-              <option value="chat">{t("Chat")}</option>
-              <option value="embedding">{t("Embedding")}</option>
-              <option value="image-generation">{t("Image generation")}</option>
-              <option value="asr">{t("Speech recognition")}</option>
-              <option value="tts">{t("Speech synthesis")}</option>
+              {Object.entries(modelTypeLabels).map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}
             </Select>
             <Select aria-label={t("Filter by provider")} value={provider} onChange={(event) => setFilter("provider", event.target.value)}>
               <option value="">{t("All providers")}</option>
@@ -180,12 +178,4 @@ export function Models() {
       </section>
     </section>
   );
-}
-
-function modelTypeLabel(type: string): string {
-  if (type === "tts") return "Speech synthesis";
-  if (type === "chat") return "Chat";
-  if (type === "embedding") return "Embedding";
-  if (type === "image-generation") return "Image generation";
-  return type || "Unknown";
 }

@@ -7,6 +7,7 @@ import { CopyableCodeBlock } from "../components/CopyableCodeBlock";
 import { usePageActions } from "../components/Layout";
 import { RefreshButton } from "../components/RefreshButton";
 import { api } from "../lib/api";
+import { modelTypeLabel } from "../lib/enterprise-labels";
 import { useI18n } from "../lib/i18n";
 import {
   modelAuthHeader,
@@ -131,12 +132,4 @@ function DetailField({ label, mono = false, children }: { label: string; mono?: 
       <dd className={mono ? "mono" : undefined}>{children}</dd>
     </div>
   );
-}
-
-function modelTypeLabel(type: string): string {
-  if (type === "tts") return "Speech synthesis";
-  if (type === "chat") return "Chat";
-  if (type === "embedding") return "Embedding";
-  if (type === "image-generation") return "Image generation";
-  return type || "Unknown";
 }

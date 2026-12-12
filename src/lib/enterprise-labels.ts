@@ -17,7 +17,17 @@ export const enterpriseColumnLabels: Record<string, string> = {
   owner: "Budget owner",
 };
 
+export const modelTypeLabels: Record<string, string> = {
+  chat: "Chat", embedding: "Embedding", "image-generation": "Image generation",
+  asr: "Speech recognition", tts: "Speech synthesis", video: "Video generation",
+};
+
+export function modelTypeLabel(type: string): string {
+  return modelTypeLabels[type] ?? (type || "Unknown");
+}
+
 const labels: Record<string, string> = {
+  ...modelTypeLabels,
   read: "Read access", ops: "Channel operations", config: "Configuration management", principals: "Principal management", directory: "Directory management", "keys:reveal": "Reveal newly created keys",
   active: "Active", inactive: "Inactive", disabled: "Disabled", suspended: "Suspended", archived: "Archived",
   left: "Departed", default: "Follow defaults", custom: "Custom", personal: "Personal", virtual_org: "Virtual organization",
@@ -31,8 +41,7 @@ const labels: Record<string, string> = {
   committed: "Committed", retried: "Retried", final_failure: "Final failure", console: "Console", api: "API",
   mcp: "MCP", system: "System", domestic: "Domestic", overseas: "Overseas", unspecified: "Unspecified",
   open: "Circuit open", closed: "Circuit closed", "half-open": "Half-open", tokens: "Per token",
-  image: "Per image", characters: "Per character", audio_seconds: "Per audio second", asr: "Speech recognition", chat: "Chat", embedding: "Embedding",
-  "image-generation": "Image generation", tts: "Speech synthesis", day: "Date", principal: "Principal",
+  image: "Per image", characters: "Per character", audio_seconds: "Per audio second", day: "Date", principal: "Principal",
   model: "Model", provider: "Provider", owner: "Budget owner", org: "Organization management", member: "Member",
   tools: "Tools", vision: "Vision", reasoning: "Reasoning", json_schema: "Structured output", streaming: "Streaming",
   "用量": "Usage", "未追踪用量": "Untracked usage", "报表调整": "Report adjustment", "历史回填": "Historical backfill",

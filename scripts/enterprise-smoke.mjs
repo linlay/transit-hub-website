@@ -33,6 +33,10 @@ const model={protocol:'openai',public_model:'demo-model',display_name:'演示模
 const trafficBucket={bucket:'2026-11-15T00:00:00Z',requests:30,unique_api_keys:4,request_tokens:12000,response_tokens:8000,total_tokens:20000,cache_hit_tokens:3000,cache_miss_tokens:9000,cache_total_tokens:12000,cache_hit_rate:0.25,charged_microcredits:'2500000',error_requests:1,average_latency_ms:450,models:[{model:'demo-model',requests:30,total_tokens:20000}]};
 const successfulTraffic={bucket:'2026-11-15',requests:29,total_tokens:20000,models:[{model:'demo-model',requests:29,total_tokens:20000}]};
 const otherModel={...model,protocol:'anthropic',display_name:'备用模型',provider:'other-channel',candidates:[{...model.candidates[0],provider:'other-channel',upstream_model:'other-upstream'}]};
+const models=[model,otherModel,
+ {...model,protocol:'dashscope_asr',type:'asr',public_model:'voice',display_name:'Voice',gateway_path:'/bailian/api-ws/v1/inference'},
+ {...model,protocol:'minimax_video_v2',type:'video',public_model:'movie',display_name:'Movie',gateway_path:'/v2/video_generation'},
+];
 const modelRoute='/models/openai/demo-model/routing';
 const employee={issuer:'test',subject_claim:'sub',subject:'staff-01',name:'演示员工',department_id:'team',department_path:'/示例公司/研发部/平台组',principal_id:'key_demo',virtual_org_id:'vo_demo',virtual_org_name:org.name,policy_mode:'default',status:'active'};
 const personal={id:'key_demo',name:'演示员工',source:'employee',status:'active',quota_microcredits:'1000000000',used_microcredits:'1000',allowed_models:['*'],rate_limits:[]};
@@ -104,8 +108,8 @@ try{
    else if(p==='/admin/virtual-orgs/vo_demo')data=org;
    else if(p.endsWith('/members'))data={items:[{principal_id:'key_demo',name:'演示员工',source:'employee',weekly_cap_microcredits:null,five_hour_cap_microcredits:null}]};
    else if(p.endsWith('/admins'))data={items:[{name:'组织负责人',subject:'staff-01',appointed_at:'2026-11-11T00:00:00Z'}]};
-   else if(p==='/admin/models')data={items:[model,otherModel]};
-   else if(p==='/admin/models/detail')data=url.searchParams.get('protocol')==='anthropic'?otherModel:model;
+   else if(p==='/admin/models')data={items:models};
+   else if(p==='/admin/models/detail')data=models.find(item=>item.protocol===url.searchParams.get('protocol')&&item.public_model===url.searchParams.get('public_model'));
    else if(p==='/admin/providers')data={providers:[{name:'demo',protocol:'openai',base_url:'https://example.invalid',default_pool:'primary',models:[{public:'demo-model',upstream:'upstream-demo',pool:'primary'}],pools:[{name:'primary',accounts:[demoAccount]}]}]};
    else if(p==='/admin/departments')data={items:[{id:'company',parent_id:'',name:'示例公司',path:'/示例公司',employee_count:0},{id:'rd',parent_id:'company',name:'研发部',path:'/示例公司/研发部',employee_count:0},{id:'team',parent_id:'rd',name:'平台组',path:'/示例公司/研发部/平台组',employee_count:1}]};
    else if(p==='/admin/employees')data={items:!url.searchParams.get('department_id')||url.searchParams.get('department_id')==='team'?[employee]:[]};
@@ -429,6 +433,11 @@ try{
     await page.keyboard.press('Escape');await dialog.waitFor({state:'detached'});
     await calls.getByRole('button',{name:'thr_demo_retry',exact:true}).waitFor();
     await page.keyboard.press('Escape');await calls.waitFor({state:'detached'});
+    await keyOnly.getByRole('button',{name:msg('View details'),exact:true}).click();
+    for(const [label,title] of [['Submit video','/v2/video_generation'],['Video status','/v2/query/video_generation/{task_id}'],['Video billing',msg('Internal video settlement')]]){
+     assert.equal(await calls.getByRole('cell',{name:msg(label),exact:true}).getAttribute('title'),title);
+    }
+    await page.keyboard.press('Escape');await calls.waitFor({state:'detached'});
     const searchMembers=page.getByRole('searchbox',{name:msg('Search members'),exact:true});
     const matches=page.getByRole('dialog',{name:msg('Search members'),exact:true});
     const name='尹恺宜';
@@ -536,11 +545,20 @@ try{
      assert.deepEqual(await accessMenu.locator('a span').allTextContents(),labels.map(key=>msg(key)));
     }
    }
-   if(route==='/routing'){await page.waitForURL('**/models');assert.equal(await page.locator('.model-row').count(),2);}
+   if(route==='/routing'){await page.waitForURL('**/models');assert.equal(await page.locator('.model-row').count(),models.length);}
    if(route===modelRoute){await page.getByRole('heading',{name:msg('Candidate channels')}).waitFor();assert.equal(await page.getByLabel(msg('Public model'),{exact:true}).count(),0);assert.equal(await page.getByRole('cell',{name:'other-channel',exact:true}).count(),0);await page.getByRole('heading',{name:msg('Current route')}).waitFor();}
    if(route==='/models/anthropic/demo-model/routing'){await page.getByRole('cell',{name:'other-channel',exact:true}).waitFor();assert.equal(await page.getByRole('cell',{name:'demo',exact:true}).count(),0);}
    if(route==='/models'){
     assert.equal(await page.getByRole('button',{name:msg('Add model'),exact:true}).count(),0);
+    for(const [filter,value,label] of [['Filter by model type','asr','Speech recognition'],['Filter by protocol','minimax_video_v2','Video generation'],['Filter by model type','video','Video generation']]){
+     await page.getByLabel(msg(filter),{exact:true}).selectOption(value);
+     const row=page.locator('.model-row');
+     await row.getByText(msg(label),{exact:true}).waitFor();
+     assert.equal(await row.count(),1);
+     await row.click();
+     await page.locator('.model-badges').getByText(msg(label),{exact:true}).waitFor();
+     await page.goto(address+'/models');
+    }
     await page.goto(address+'/models?q=demo');
     const configure=page.getByRole('link',{name:msg('Configure routing for {model}',{model:model.display_name}),exact:true});
     await configure.waitFor();

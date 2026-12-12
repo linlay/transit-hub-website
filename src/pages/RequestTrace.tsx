@@ -28,7 +28,7 @@ type CallSort = "started_at" | "latency_ms" | "attempt_count";
 type TraceFilters = { from: string; to: string; provider: string; status: string; exclusive_end: boolean; api_key_id: string };
 const pageSize = 50;
 
-const traceEndpoints: Record<string, [label: string, path: string]> = {
+const traceEndpoints: Record<string, [label: string, title: string]> = {
  openai_chat_completions: ["Chat", "/v1/chat/completions"],
  openai_responses: ["Resp", "/v1/responses"],
  anthropic_messages: ["Msgs", "/v1/messages"],
@@ -40,9 +40,13 @@ const traceEndpoints: Record<string, [label: string, path: string]> = {
  dashscope_asr: ["ASR", "/bailian/api-ws/v1/inference"],
  dashscope_tts: ["TTS", "/bailian/v1/services/aigc/multimodal-generation/generation"],
  minimax_tts: ["TTS", "/minimax/v1/t2a_v2"],
+ minimax_video_v2: ["Submit video", "/v2/video_generation"],
+ minimax_video_v2_query: ["Video status", "/v2/query/video_generation/{task_id}"],
+ minimax_video_v2_settlement: ["Video billing", "Internal video settlement"],
 };
 const traceProtocolLabels: Record<string, string> = {
  openai: "OpenAI", anthropic: "Anthropic", gemini: "Gemini", dashscope_tts: "TTS", minimax_tts: "TTS", dashscope_asr: "ASR",
+ minimax_video_v2: "MiniMax Video",
 };
 
 export function RequestTrace(){
@@ -191,7 +195,7 @@ export function UnauthorizedRequests() {
     {rows.map(row=><tr key={row.id}>
      <td>{fullDate(row.started_at??row.created_at,locale)}</td>
      <td><span className="pill danger">{row.status_code}</span></td>
-     <ProtocolCell value={row.endpoint_key||row.protocol} protocol={row.protocol}/>
+     <ProtocolCell value={row.endpoint_key} protocol={row.protocol}/>
      <td>{row.api_key_name?.trim()||'—'}</td><td><code>{row.api_key_id||'—'}</code></td>
      <td>{row.gateway_request_id?<button type="button" className="trace-request-link" title={t('View trace')}
       onClick={()=>update('request_id',row.gateway_request_id??'')}>{row.gateway_request_id}</button>:'—'}</td>
@@ -232,12 +236,13 @@ function TraceMemberResults({search,onClose,onSelect}:{search:string;onClose:()=
  </ManagementDialog>;
 }
 
-function ProtocolCell({value,protocol}:{value:string;protocol?:string}){
+function ProtocolCell({value='',protocol=''}:{value?:string;protocol?:string}){
  const {t}=useI18n();
  if(value==='mixed')return <td title={t('Multiple protocols')}>{t('Multiple protocols')}</td>;
  const endpoint=traceEndpoints[value];
- const label=endpoint?.[0]??traceProtocolLabels[value]??traceProtocolLabels[protocol??'']??(value||'—');
- return <td title={endpoint?.[1]??(value&&!traceProtocolLabels[value]?value:t('Endpoint was not recorded'))}>{label}</td>;
+ if(endpoint)return <td title={t(endpoint[1])}>{t(endpoint[0])}</td>;
+ const label=traceProtocolLabels[value]??traceProtocolLabels[protocol]??(value||protocol||'—');
+ return <td title={value&&!traceProtocolLabels[value]?value:t('Endpoint was not recorded')}>{label}</td>;
 }
 
 function GroupCallsDialog({group,filters,onClose,onTrace}:{
@@ -262,7 +267,7 @@ function GroupCallsDialog({group,filters,onClose,onTrace}:{
    return <tr key={row.id}>
     <td>{dateTime(row.started_at)}</td>
     <td>{id?<button className="trace-request-link" title={t('View trace')} onClick={()=>onTrace(id)}>{id}</button>:'—'}</td>
-    <td>{row.public_model||'—'}</td><ProtocolCell value={row.endpoint_key||row.protocol} protocol={row.protocol}/><td>{row.provider||'—'}</td>
+    <td>{row.public_model||'—'}</td><ProtocolCell value={row.endpoint_key} protocol={row.protocol}/><td>{row.provider||'—'}</td>
     <td><span className={`pill ${row.status_code>=400||row.error_type?'danger':'good'}`}>{row.status_code||t('Unavailable')}</span>
      {row.error_type&&<small>{row.error_type}</small>}</td>
     <td>{row.latency_ms} ms</td><td>{row.attempt_count??'—'}</td>
