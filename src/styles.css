@@ -2971,7 +2971,7 @@ td.numeric .key-usage-line { justify-content: flex-end; }
 .request-trace-page .trace-toolbar { margin-bottom: 8px; gap: 6px 10px; }
 :is(.request-trace-page, .trace-group-calls) .employee-keys-pagination > .muted-cell { font-size: 12px; line-height: 16px; }
 .trace-lookup { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.trace-lookup select { width: auto; flex: 0 0 auto; }
+.trace-toolbar .enterprise-field:has(select) select.trace-model-filter { width: 190px; }
 .trace-lookup input { width: 230px; min-width: 0; }
 .trace-lookup button { flex-shrink: 0; }
 .trace-toolbar .enterprise-field :is(input, .date-field) { width: 125px; }
@@ -2980,11 +2980,12 @@ td.numeric .key-usage-line { justify-content: flex-end; }
 .request-trace-page tbody td { height: 36px; padding-block: 3px; white-space: nowrap; }
 .trace-summary-scroll { container-type: inline-size; }
 .trace-summary-table {
-  --time-width: 120px;
-  --protocol-width: 104px;
+  --time-width: 112px;
+  --protocol-width: 88px;
+  --model-width: 128px;
   --count-width: 80px;
   --actions-width: 64px;
-  --fixed-width: calc(var(--time-width) + var(--protocol-width) + 2 * var(--count-width) + var(--actions-width));
+  --fixed-width: calc(var(--time-width) + var(--protocol-width) + var(--model-width) + 2 * var(--count-width) + var(--actions-width));
   --text-width: max(324px, calc(100cqw - var(--fixed-width)));
   table-layout: fixed;
   min-width: calc(var(--fixed-width) + var(--text-width));
@@ -2992,6 +2993,7 @@ td.numeric .key-usage-line { justify-content: flex-end; }
 .trace-summary-table .trace-time-col { width: var(--time-width); }
 .trace-summary-table .trace-member-col { width: calc(var(--text-width) / 3); }
 .trace-summary-table .trace-protocol-col { width: var(--protocol-width); }
+.trace-summary-table .trace-model-col { width: var(--model-width); }
 .trace-summary-table .trace-count-col { width: var(--count-width); }
 .trace-summary-table th.actions-cell { width: var(--actions-width); }
 .trace-summary-table :is(th, td) { padding-inline: 6px; }

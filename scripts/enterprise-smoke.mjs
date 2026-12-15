@@ -95,8 +95,8 @@ try{
    else if(p==='/admin/traffic')data={items:[trafficBucket]};
    else if(p==='/admin/traffic/analytics')data={items:[trafficBucket],summary:trafficBucket,models:[],keys:[]};
    else if(p==='/admin/traffic/options'){
-    await trafficOptionsReady;
-    data={keys:[{id:'key_demo',name:'Traffic demo key'}],models:[{id:'demo-model',name:'demo-model'}],providers:[{id:'demo',name:'demo'}]};
+    if(page.url().includes('/traffic'))await trafficOptionsReady;
+    data={protocols:[{id:'openai_responses',name:'Resp'}],keys:[{id:'key_demo',name:'Traffic demo key'}],models:[{id:'demo-model',name:'demo-model'}],providers:[{id:'demo',name:'demo'}]};
    }
    else if(p==='/admin/employee-auth')data={enabled:true,allowed_models:['*'],request_quota:0,token_quota:0,quota_microcredits:'0',rate_limits:[]};
    else if(p==='/admin/employee-keys')data={items:[employeeKey],total:1};
@@ -389,6 +389,9 @@ try{
     await summary.getByRole('cell',{name:'10',exact:true}).waitFor();
     await summary.getByRole('cell',{name:'1',exact:true}).waitFor();
     assert.equal(await summary.getByRole('cell',{name:'Resp',exact:true}).getAttribute('title'),'/v1/responses');
+    assert.equal(await page.locator('.trace-protocol-col + th').textContent(),msg('Model'));
+    assert.equal(await summary.locator('td').nth(4).textContent(),'demo-model');
+    assert.equal(await keyOnly.locator('td').nth(4).textContent(),msg('Multiple models'));
     assert.ok(await summary.evaluate(row=>row.getBoundingClientRect().height<=40),'compact trace row height');
     assert.equal(reads.filter(row=>row.p.endsWith('/calls')).length,0);
     await page.screenshot({path:path.join(output,`${locale}-${role}-request-trace-list.png`)});
@@ -438,6 +441,19 @@ try{
      assert.equal(await calls.getByRole('cell',{name:msg(label),exact:true}).getAttribute('title'),title);
     }
     await page.keyboard.press('Escape');await calls.waitFor({state:'detached'});
+    const protocolFilter=page.getByLabel(msg('Protocol'),{exact:true});
+    const modelFilter=page.getByLabel(msg('Model'),{exact:true});
+    await protocolFilter.selectOption('openai_responses');
+    await modelFilter.selectOption('demo-model');
+    await details.click();
+    await calls.getByRole('button',{name:'thr_demo_retry',exact:true}).waitFor();
+    for(const path of ['/admin/request-groups','/admin/request-groups/301/calls']){
+     const query=reads.filter(row=>row.p===path).at(-1).query;
+     assert.equal(query.protocol,'openai_responses');
+     assert.deepEqual(JSON.parse(query.models),['demo-model']);
+    }
+    await page.keyboard.press('Escape');await calls.waitFor({state:'detached'});
+    await protocolFilter.selectOption('');await modelFilter.selectOption('');
     const searchMembers=page.getByRole('searchbox',{name:msg('Search members'),exact:true});
     const matches=page.getByRole('dialog',{name:msg('Search members'),exact:true});
     const name='尹恺宜';
@@ -451,7 +467,6 @@ try{
      assert.equal(new URL(page.url()).searchParams.has('request_id'),false);
      await page.keyboard.press('Escape');await matches.waitFor({state:'detached'});
     }
-    await page.getByLabel(msg('Search by'),{exact:true}).selectOption('request');
     await page.getByLabel(msg('Request ID'),{exact:true}).fill('thr_demo_long');
     await page.getByRole('button',{name:msg('Trace request'),exact:true}).click();
     const scroll=dialog.locator('.trace-message-scroll');

@@ -4,7 +4,7 @@ import { X } from "lucide-react";
 import { Select, DateInput } from "../components/ThemedControls";
 import { usePageActions } from "../components/Layout";
 import { RefreshButton } from "../components/RefreshButton";
-import { useState,type FormEvent } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { api, APIError } from "../lib/api";
@@ -25,7 +25,7 @@ import { TablePagination } from "../components/TablePagination";
 
 const groupSorts = ["started_at", "call_count", "failure_count"] as const;
 type CallSort = "started_at" | "latency_ms" | "attempt_count";
-type TraceFilters = { from: string; to: string; provider: string; status: string; exclusive_end: boolean; api_key_id: string };
+type TraceFilters = { protocol: string; models?: string; from: string; to: string; provider: string; status: string; exclusive_end: boolean; api_key_id: string };
 const pageSize = 50;
 
 const traceEndpoints: Record<string, [label: string, title: string]> = {
@@ -51,8 +51,8 @@ const traceProtocolLabels: Record<string, string> = {
 
 export function RequestTrace(){
  const {t}=useI18n();const [params,setParams]=useSearchParams();
- const [lookup,setLookup]=useState(params.has('request_id') ? 'request' : 'member');
- const [input,setInput]=useState(params.get('request_id')??'');
+ const [memberInput,setMemberInput]=useState('');
+ const [requestInput,setRequestInput]=useState(params.get('request_id')??'');
  const [memberSearch,setMemberSearch]=useState('');
  const memberID=params.get('api_key_id')??'';
  const [group,setGroup]=useState<TraceGroup | null>(null);
@@ -63,7 +63,18 @@ export function RequestTrace(){
  const valid=validDay(from)&&validDay(through)&&from<=through;
  const sort=readTableSort(params,groupSorts);
  const providers=useQuery({queryKey:['providers'],queryFn:api.providers});
- const filters:TraceFilters={from:new Date(`${valid?from:today}T00:00:00`).toISOString(),to:new Date(`${nextDay(valid?through:today)}T00:00:00`).toISOString(),provider:channel,status,exclusive_end:true,api_key_id:memberID};
+ const options=useQuery({queryKey:['traffic-options'],queryFn:({signal})=>api.trafficOptions(signal)});
+ const protocol=params.get('protocol')??'',model=params.get('model')??'';
+ const protocols=new Set(options.data?.protocols?.map(row=>row.id));
+ const models=new Set(options.data?.models.map(row=>row.id).filter(Boolean));
+ if(protocol)protocols.add(protocol);
+ if(model)models.add(model);
+ function protocolLabel(key:string){
+  if(key==='dashscope_tts')return 'DashScope TTS';
+  if(key==='minimax_tts')return 'MiniMax TTS';
+  return traceEndpoints[key]?t(traceEndpoints[key][0]):traceProtocolLabels[key]??key;
+ }
+ const filters:TraceFilters={protocol,models:model?JSON.stringify([model]):undefined,from:new Date(`${valid?from:today}T00:00:00`).toISOString(),to:new Date(`${nextDay(valid?through:today)}T00:00:00`).toISOString(),provider:channel,status,exclusive_end:true,api_key_id:memberID};
  const query={...filters,limit:pageSize,offset,sort:sort?.key,dir:sort?.dir};
  const groups=useQuery({queryKey:['trace-groups',query],queryFn:()=>api.requestGroups(query),enabled:valid,gcTime:0});
  const rows=valid?(groups.data?.items??[]):[];
@@ -84,61 +95,69 @@ export function RequestTrace(){
    return next;
   }, { replace: true });
  }
- function submit(event:FormEvent){
-  event.preventDefault();
-  const term=input.trim();
-  if(!term)return;
-  if(lookup==='member')setMemberSearch(term);
-  else open(term);
- }
  function closeRequest(){
   setParams(old=>{const next=new URLSearchParams(old);next.delete('request_id');return next;},{replace:true});
  }
  function searchMissingIDAsMember(){
   closeRequest();
   setGroup(null);
-  setLookup('member');
-  setInput(selected);
+  setMemberInput(selected);
   setMemberSearch(selected);
  }
  usePageActions(<><RefreshButton disabled={!valid} isRefreshing={groups.isFetching} onClick={()=>groups.refetch()} /></>, [valid, groups.isFetching, groups.refetch]);
  return <section className="page list-page enterprise-page finance-page integration-page request-trace-page"><section className="panel">
  <div className="finance-toolbar trace-toolbar">
- <form className="trace-lookup" onSubmit={submit}>
-  <Select aria-label={t('Search by')} value={lookup} onChange={e=>setLookup(e.target.value)}>
-   <option value="member">{t('Member')}</option><option value="request">{t('Request ID')}</option>
-  </Select>
-  <input type="search" aria-label={t(lookup==='member'?'Search members':'Request ID')} value={input} onChange={e=>setInput(e.target.value)}
-   placeholder={t(lookup==='member'?'Name, user ID or employee ID':'Gateway or upstream request ID')} required/>
-  <button className="primary" type="submit" disabled={!input.trim()}>{t(lookup==='member'?'Search':'Trace request')}</button>
+ <form className="trace-lookup" onSubmit={e=>{e.preventDefault();setMemberSearch(memberInput.trim());}}>
+  <input type="search" aria-label={t('Search members')} value={memberInput} onChange={e=>setMemberInput(e.target.value)}
+   placeholder={t('Name, user ID or employee ID')} required/>
+  <button type="submit" disabled={!memberInput.trim()}>{t('Search members')}</button>
  </form>
+ <form className="trace-lookup" onSubmit={e=>{e.preventDefault();if(requestInput.trim())open(requestInput.trim());}}>
+  <input type="search" aria-label={t('Request ID')} value={requestInput} onChange={e=>setRequestInput(e.target.value)}
+   placeholder={t('Gateway or upstream request ID')} required/>
+  <button type="submit" disabled={!requestInput.trim()}>{t('Trace request')}</button>
+ </form>
+ </div>
+ <div className="finance-toolbar trace-toolbar">
  {memberID&&<span className="filter-chip">{t('Member')} · {rows[0]?.api_key_name||memberID}
   <IconButton label={t('Clear member filter')} onClick={()=>filter('api_key_id','')}><X size={14}/></IconButton></span>}
- <ResponsiveFilters count={Number(!!channel)+Number(!!status)} summary={[channel,status?t(status==='failed'?'Failed':'Succeeded'):''].filter(Boolean).join(' · ')} onReset={()=>setParams({})}><Field label={t('Start date')}><DateInput type="date" value={from} onChange={e=>filter('from',e.target.value)}/></Field><Field label={t('End date')}><DateInput type="date" value={through} onChange={e=>filter('through',e.target.value)}/></Field><Field label={t('Channel')}><Select value={channel} onChange={e=>filter('channel',e.target.value)}><option value="">{t('All channels')}</option>{providers.data?.providers.map(row=><option key={row.name}>{row.name}</option>)}</Select></Field><Field label={t('Result')}><Select value={status} onChange={e=>filter('status',e.target.value)}><option value="">{t('All results')}</option><option value="success">{t('Succeeded')}</option><option value="failed">{t('Failed')}</option></Select></Field></ResponsiveFilters>
+ <ResponsiveFilters count={[channel,protocol,model,status].filter(Boolean).length} summary={[channel,protocolLabel(protocol),model,status?t(status==='failed'?'Failed':'Succeeded'):''].filter(Boolean).join(' · ')} onReset={()=>setParams({})}><Field label={t('Start date')}><DateInput type="date" value={from} onChange={e=>filter('from',e.target.value)}/></Field><Field label={t('End date')}><DateInput type="date" value={through} onChange={e=>filter('through',e.target.value)}/></Field><Field label={t('Channel')}><Select value={channel} onChange={e=>filter('channel',e.target.value)}><option value="">{t('All channels')}</option>{providers.data?.providers.map(row=><option key={row.name}>{row.name}</option>)}</Select></Field>
+ <Field label={t('Protocol')}><Select value={protocol} onChange={e=>filter('protocol',e.target.value)}>
+  <option value="">{t('All protocols')}</option>
+  {[...protocols].map(key=><option key={key} value={key}>{protocolLabel(key)}</option>)}
+ </Select></Field>
+ <Field label={t('Model')}><Select className="trace-model-filter" value={model} title={model||undefined} onChange={e=>filter('model',e.target.value)}>
+  <option value="">{t('All models')}</option>
+  {[...models].map(key=><option key={key} value={key}>{key}</option>)}
+ </Select></Field>
+ <Field label={t('Result')}><Select value={status} onChange={e=>filter('status',e.target.value)}><option value="">{t('All results')}</option><option value="success">{t('Succeeded')}</option><option value="failed">{t('Failed')}</option></Select></Field></ResponsiveFilters>
  </div>
- {!valid&&<p role="alert" className="error-text">{t('Choose a valid date range.')}</p>}<QueryFeedback query={groups}/>{providers.isError&&<QueryFeedback query={providers}/>}
+ {!valid&&<p role="alert" className="error-text">{t('Choose a valid date range.')}</p>}<QueryFeedback query={groups}/>{providers.isError&&<QueryFeedback query={providers}/>}{options.isError&&<QueryFeedback query={options}/>}
  <div className="table-wrap trace-summary-scroll"><table className="pinned-table trace-summary-table"><thead><tr>
   <SortHeader className="trace-time-col" sort={sort} sortKey="started_at" onSort={toggleSort}>{t('Last call')}</SortHeader>
   <th className="trace-member-col">{t('Member')}</th><th>{t('User prompt')}</th><th className="trace-protocol-col">{t('Protocol')}</th>
+  <th className="trace-model-col">{t('Model')}</th>
   <SortHeader className="trace-count-col" sort={sort} sortKey="call_count" onSort={toggleSort}>{t('Calls')}</SortHeader>
   <SortHeader className="trace-count-col" sort={sort} sortKey="failure_count" onSort={toggleSort}>{t('Failed')}</SortHeader>
   <th className="actions-cell">{t('Actions')}</th>
  </tr></thead><tbody>{rows.map(row=>{
   const member=row.api_key_name?.trim()||row.api_key_id;
+  const model=row.public_model===null?t('Multiple models'):row.public_model||'—';
   return <tr key={row.group_id}>
    <td>{dateTime(row.last_called_at)}</td><td title={member}>{member||'—'}</td>
    <td title={row.prompt_preview??undefined}>{row.prompt_preview??t('User prompt unavailable')}</td>
    <ProtocolCell value={row.protocol_label}/>
+   <td title={model}>{model}</td>
    <td title={String(row.call_count)}>{row.call_count}</td><td title={String(row.failure_count)} className={row.failure_count?'error-text':undefined}>{row.failure_count}</td>
    <td className="actions-cell"><CompactAction label={t('View details')} kind="view" onClick={()=>setGroup(row)}/></td>
   </tr>;
- })}{!rows.length&&groups.isSuccess&&<tr><td colSpan={7} className="muted-cell">{t('No requests match these filters.')}</td></tr>}</tbody></table></div>
+ })}{!rows.length&&groups.isSuccess&&<tr><td colSpan={8} className="muted-cell">{t('No requests match these filters.')}</td></tr>}</tbody></table></div>
  <TablePagination offset={offset} limit={pageSize} count={rows.length} hasMore={!!groups.data?.has_more} pending={groups.isFetching} onPageChange={value=>filter('offset',String(value))} alwaysShow/>
  </section>
  {group&&<GroupCallsDialog key={group.group_id} group={group} filters={filters} onClose={()=>setGroup(null)} onTrace={open}/>}
  {selected&&<RequestTraceDialog key={selected} requestID={selected} onClose={closeRequest} onSearchMember={searchMissingIDAsMember}/>}
  {memberSearch&&<TraceMemberResults search={memberSearch} onClose={()=>setMemberSearch('')} onSelect={member=>{
-  filter('api_key_id',member);setMemberSearch('');
+  filter('api_key_id',member);setMemberInput('');setMemberSearch('');
  }}/>}</section>;
 }
 

@@ -618,6 +618,8 @@ export const enterpriseZhCN: Record<string, string> = {
   "User prompt": "用户提问",
   "Calls": "调用",
   "Call details": "调用明细",
+  "All models": "全部模型",
+  "Multiple models": "多个模型",
   "Multiple protocols": "多种协议",
   "User prompt unavailable": "暂无用户提问",
   "Request trace details": "请求追踪详情",

@@ -249,6 +249,7 @@ export type TraceGroup = {
   failure_count: number;
   prompt_preview: string | null;
   protocol_label: string;
+  public_model?: string | null; // null indicates multiple models in the group
 };
 
 export type TraceGroupCall = Pick<RequestLog, "id" | "gateway_request_id" | "upstream_request_id" |
@@ -484,7 +485,7 @@ export type TrafficRanking = {
 };
 
 export type TrafficOption = { id: string; name: string; key_prefix?: string };
-export type TrafficOptions = { keys: TrafficOption[]; models: TrafficOption[]; providers: TrafficOption[] };
+export type TrafficOptions = { protocols?: TrafficOption[]; keys: TrafficOption[]; models: TrafficOption[]; providers: TrafficOption[] };
 export type TrafficAnalytics = {
   items: TrafficBucket[];
   summary: TrafficBucket;
