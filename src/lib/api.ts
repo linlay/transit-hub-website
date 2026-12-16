@@ -9,6 +9,7 @@ import type {
   BatchKeyPolicyResult,
   APIKey,
   APISession,
+  ClientDevice,
   JWTGrant,
   ListResponse,
   ModelPrice,
@@ -175,6 +176,8 @@ export const api = {
     request<TracePage<TraceGroup>>("/admin/request-groups", { query }),
   requestGroupCalls: (groupID: number, query: RequestOptions["query"]) =>
     request<TracePage<TraceGroupCall>>(`/admin/request-groups/${groupID}/calls`, { query }),
+  clientDevices: (query: { search: string; limit: number; offset: number }) =>
+    request<ListResponse<ClientDevice>>("/admin/devices", { query }),
   sessions: (query?: Record<string, string | number | boolean | undefined>) =>
     request<ListResponse<APISession>>("/admin/sessions", { query }),
   prices: () => request<ListResponse<ModelPrice>>("/admin/model-prices"),

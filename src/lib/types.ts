@@ -258,6 +258,20 @@ export type TraceGroupCall = Pick<RequestLog, "id" | "gateway_request_id" | "ups
 
 export type TracePage<T> = { items: T[]; has_more: boolean };
 
+export type ClientDevice = {
+  api_key_id: string;
+  name: string;
+  subject: string;
+  device_id: string;
+  client_type: string;
+  client_version: string;
+  os: string;
+  arch: string;
+  first_reported_at: string;
+  last_reported_at: string;
+  version_changed_at: string;
+};
+
 export type APISession = {
   api_key_id: string;
   api_key_name: string;
