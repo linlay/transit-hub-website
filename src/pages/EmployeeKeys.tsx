@@ -107,11 +107,11 @@ export function EmployeeKeys() {
             {selecting ? <th className="select-cell"><input aria-label={t(pagination.limit ? "Select all keys on this page" : "Select all matching keys")} checked={allVisibleSelected} disabled={selectionPending || !visibleKeys.length} onChange={toggleAllVisible} type="checkbox" /></th> : null}
             <th className="credential-name-col">{t("Unique identifier")}</th><th className="credential-status-col">{t("Status")}</th><th className="key-models-col">{t("Models")}</th>
             <th className="key-period-col">{t("Period")}</th>
-            <SortHeader className="numeric" sort={sort} sortKey="used_microcredits" onSort={toggleSort} title={t("Sort by cumulative usage")} hint={<span className="key-column-hint">Credits</span>}>{t("Spent")}</SortHeader>
-            <th className="numeric">{t("Limit")}<span className="key-column-hint">Credits</span></th>
-            <SortHeader className="numeric" sort={sort} sortKey="used_requests" onSort={toggleSort} title={t("Sort by cumulative usage")}>{t("Requests")}</SortHeader>
-            <SortHeader className="numeric" sort={sort} sortKey="used_tokens" onSort={toggleSort} title={t("Sort by cumulative usage")}>{t("Tokens")}</SortHeader>
-            <th>{t("Reset")}</th>
+            <SortHeader className="numeric key-spend-col" sort={sort} sortKey="used_microcredits" onSort={toggleSort} title={t("Sort by cumulative usage")} hint={<span className="key-column-hint">Credits</span>}>{t("Spent")}</SortHeader>
+            <th className="numeric key-limit-col">{t("Limit")}<span className="key-column-hint">Credits</span></th>
+            <SortHeader className="numeric credential-usage-col" sort={sort} sortKey="used_requests" onSort={toggleSort} title={t("Sort by cumulative usage")}>{t("Requests")}</SortHeader>
+            <SortHeader className="numeric key-token-col" sort={sort} sortKey="used_tokens" onSort={toggleSort} title={t("Sort by cumulative usage")}>{t("Tokens")}</SortHeader>
+            <th className="key-reset-col">{t("Reset")}</th>
             <SortHeader className="credential-date-col" sort={sort} sortKey="last_used_at" onSort={toggleSort}>{t("Last used")}</SortHeader>
             <th className="row-actions-cell" aria-label={t("Actions")} />
           </tr></thead>

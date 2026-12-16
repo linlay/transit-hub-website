@@ -2248,12 +2248,21 @@ td small {
 }
 .key-table .key-models-col { width: 88px; }
 .key-table .credential-name-col { width: 124px; }
-.employee-keys-table .credential-name-col { width: 133px; }
 .key-table .credential-status-col { width: var(--key-status-width); }
 .key-table .key-period-col { width: var(--key-period-width); }
 .key-table .credential-date-col { width: var(--key-date-width); }
-.credential-table.key-table.employee-keys-table { --key-period-width: 48px; }
-.employee-keys-table .key-models-col { width: 108px; }
+/* Keep usage metrics aligned and give the model list the remaining space. */
+.credential-table.key-table.employee-keys-table {
+  --key-table-min-width: 1100px;
+  --key-period-width: 48px;
+}
+.employee-keys-table .credential-name-col { width: clamp(133px, 10vw, 220px); }
+.employee-keys-table .key-models-col { width: auto; }
+.employee-keys-table .key-spend-col,
+.employee-keys-table .key-limit-col,
+.employee-keys-table .credential-usage-col { width: 96px; }
+.employee-keys-table .key-token-col { width: 124px; }
+.employee-keys-table .key-reset-col { width: 84px; }
 
 .api-keys-page .credential-table-wrap { container-type: inline-size; }
 .api-keys-page .key-table {

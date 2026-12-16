@@ -307,11 +307,20 @@ try{
     const batchSettings=page.getByRole('button',{name:msg('Batch settings'),exact:true});
     assert.equal(await batchSettings.isDisabled(),true);
     await row.getByRole('checkbox').check();
-    for(const width of [1440,1024,320]){
+    for(const width of (isEmployee?[2048,1440,1024,320]:[1440,1024,320])){
      await page.setViewportSize({width,height:1000});
      assert.equal((await table.locator('.key-period-col').boundingBox()).width,isEmployee?48:50);
      assert.equal((await table.locator('.credential-date-col').boundingBox()).width,86);
-     if(isEmployee)assert.equal((await table.locator('.key-models-col').boundingBox()).width,108);
+     if(isEmployee){
+      const layout=await table.evaluate(element=>{
+       const size=selector=>element.querySelector(selector).getBoundingClientRect().width;
+       return {id:size('.credential-name-col'),models:size('.key-models-col'),
+        metrics:['.key-spend-col','.key-limit-col','.credential-usage-col','.key-token-col','.key-reset-col'].map(size)};
+      });
+      assert.deepEqual(layout.metrics,[96,96,96,124,84]);
+      assert.ok(layout.id>=133&&layout.id<=220,JSON.stringify(layout));
+      assert.ok(layout.models>=(width===2048?700:width===1440?250:160),JSON.stringify(layout));
+     }
      if(!isEmployee){
       const widths=await table.evaluate(element=>{
        const widthOf=selector=>element.querySelector(selector).getBoundingClientRect().width;
