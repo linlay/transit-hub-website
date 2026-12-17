@@ -569,6 +569,11 @@ td small,
   gap: 8px;
 }
 
+.report-toolbar, .report-types { flex-wrap: wrap; }
+.report-types { display: flex; gap: 4px; }
+.enterprise-page .report-types button:not(.primary)[aria-pressed="false"] { background: transparent; color: var(--color-text-muted); }
+td.report-content { min-width: 200px; max-width: 60ch; white-space: pre-wrap; overflow-wrap: anywhere; }
+
 .filters {
   justify-content: flex-start;
   flex-wrap: wrap;

@@ -26,7 +26,7 @@ const groups: NavigationGroup[] = [
   { label: "Usage & billing", items: [
     { to: "/traffic", label: "Traffic", icon: Activity, roles: administrators },
     { to: "/sessions", label: "Sessions", icon: Cable, roles: administrators },
-    { to: "/devices", label: "Client devices", icon: Monitor, roles: administrators },
+    { to: "/devices", label: "Client reports", icon: Monitor, roles: administrators },
     { to: "/ledger", label: "Usage ledger", icon: BadgeDollarSign },
     { to: "/pricing", label: "Pricing", icon: BadgeDollarSign, roles: administrators },
     { to: "/upstream-pricing", label: "Upstream prices", icon: BadgeDollarSign, roles: administrators },
