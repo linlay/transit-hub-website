@@ -74,7 +74,7 @@ export function ModelDetail() {
 
       <section className="panel">
         <div className="panel-heading">
-          <div><h2>{t("Model and route")}</h2><span>{t("Runtime mapping currently loaded by Transit Hub")}</span></div>
+          <div><h2>{t("Model and route")}</h2><span>{t("Current routing configuration")}</span></div>
         </div>
         <dl className="model-detail-grid">
           <DetailField label={t("Public model")} mono>{data.public_model}</DetailField>
@@ -94,7 +94,7 @@ export function ModelDetail() {
 
       <section className="panel">
         <div className="panel-heading">
-          <div><h2>{t("Connect a client")}</h2><span>{t("Call Transit Hub with a client API key allowed to use this model")}</span></div>
+          <div><h2>{t("Connect a client")}</h2><span>{t("Use a client API key authorized for this model")}</span></div>
         </div>
         {curl ? (
           <>

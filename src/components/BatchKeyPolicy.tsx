@@ -28,7 +28,7 @@ function targetLabel(key: Pick<APIKey, "id" | "name" | "source" | "issuer_name" 
   const issuer = key.issuer_name?.trim();
   const subject = key.employee_identity?.subject;
   const named = name && name !== key.id && name !== key.key_prefix && name !== subject && !uuid.test(name);
-  const fallback = { employee: "Employee key", access_token: "User-device binding", jwt: "JWT-issued key", admin: "API key" };
+  const fallback = { employee: "Authenticated user", access_token: "User-device binding", jwt: "JWT-issued key", admin: "API key" };
   const label = named ? name : issuer && !uuid.test(issuer) ? issuer : t(fallback[key.source]);
   const identifier = subject || key.key_prefix || (!named && name) || key.id;
   const detail = [issuer && !uuid.test(issuer) && issuer !== label ? issuer : "", shortIdentifier(identifier)].filter(Boolean).join(" · ");

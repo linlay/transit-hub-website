@@ -1,3 +1,5 @@
+import { product } from "../lib/product";
+import { ProductLogo } from "./ProductLogo";
 import { Select } from "./ThemedControls";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type DependencyList, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import {
@@ -7,7 +9,6 @@ import {
   Menu,
   Moon,
   Monitor,
-  RadioTower,
   Sun,
   Languages,
   X,
@@ -65,13 +66,8 @@ export function Layout() {
           }
         }}>
           <div className="brand">
-            <div className="brand-mark">
-              <RadioTower size={20} />
-            </div>
-            <div>
-              <strong>{t("Transit Hub")}</strong>
-              <span>{t("Admin Console")}</span>
-            </div>
+            <ProductLogo className="brand-mark" />
+            <strong title={product.name || undefined}>{product.name || t("Admin Console")}</strong>
             <button ref={mobileNavToggle} className="mobile-nav-toggle" type="button" aria-label={t(mobileNavOpen ? "Close navigation" : "Open navigation")} aria-expanded={mobileNavOpen} aria-controls="main-navigation" onClick={() => setMobileNavOpen((open) => !open)}>
               {mobileNavOpen ? <X size={22} /> : <Menu size={22} />}
             </button>

@@ -13,7 +13,7 @@ const groups: NavigationGroup[] = [
   { label: "Org & access", items: [
     { to: "/organizations", label: "Virtual organizations", shortLabel: "Virtual orgs", icon: Users },
     { to: "/directory", label: "Organization directory", shortLabel: "Org directory", icon: Users, roles: administrators },
-    { to: "/employee-keys", label: "Authentication keys", shortLabel: "Auth keys", icon: ShieldCheck, roles: administrators },
+    { to: "/employee-keys", label: "Authenticated users", shortLabel: "JWT auth", icon: ShieldCheck, roles: administrators },
     { to: "/grant-keys", label: "Authorization keys", shortLabel: "Grant keys", icon: KeyRound, roles: administrators },
     { to: "/managed-people", label: "Managed people", icon: Users, roles: ["user"] },
     { to: "/users", label: "Administrators", shortLabel: "Admins", icon: Users, roles: ["super_admin"] },

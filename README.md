@@ -6,7 +6,7 @@ Transit Hub Website 是 Transit Hub 的 React + Vite 管理后台。生产环境
 
 - Dashboard：请求、Token、成本、错误率和活跃设备概览。
 - Models：筛选运行态模型，查看公开模型到上游的映射、调用地址、curl 示例和脱敏 Provider YAML 模板。
-- 员工认证密钥：在 `/employee-keys` 查看员工身份、模型权限、累计用量、限流及日志；全局验签开关和身份属性由服务端配置控制。首次认证访问自动创建身份记录，不领取 API Key。
+- 「JWT 认证」在 `/employee-keys` 展示认证用户、模型权限、累计用量、限流及日志。验签开关和身份属性由服务端 `jwt-auth/config.yml` 控制。首次认证访问自动创建身份记录，不领取 API Key。
 - 授权型密钥：在 `/grant-keys` 统一管理 API 密钥和 JWT 授权，顶部默认显示 API 密钥，可切换至 JWT 授权（`?tab=jwt-grants`）；管理模型白名单、配额和签发授权。旧 `/api-keys`、`/jwt-grants` 和 API 密钥详情链接会保留查询参数并跳转到统一入口。
 - Sessions / Traffic：查看客户端连接、用量与请求日志。
 - 客户端报告（`/devices`）供超级管理员和平台管理员按用户查询设备信息、运行错误、异常行为和用户意见。设备档案使用 `GET /admin/devices`，其余三类使用 `GET /admin/reports?type=error|behavior|feedback`。最近登记时间不表示设备在线。
@@ -23,6 +23,12 @@ Transit Hub Website 是 Transit Hub 的 React + Vite 管理后台。生产环境
 混合协议渠道按模型实际协议调试。渠道测试与 Playground 使用同源管理 API，无需向浏览器提供上游 Key。测试默认使用流式入口，Playground 支持文本对话，不执行工具或显示思考过程。需要员工 SSO 换票的渠道不能用管理员身份测试。Gemini 定价仅支持免费，缺用量不估算。请求追踪分别标记 Gemini 和 Gemini SSE。
 
 运行 `npm run build` 后执行 `node scripts/gemini.test.mjs`，浏览器从本地加载构建产物，所有 API 由测试拦截。代理回归使用 `node scripts/dev-proxy.test.mjs` 和 `sh scripts/prepare-nginx.test.sh`。
+
+## 产品设置
+
+页面从运行时 API 前缀下的 `GET /api/product` 获取显示名和 Logo 可用性。仅后端读取可选的 `CONFIG_DIR/product.yml`，支持两个顶层字段 `name` 和 `logo`。真实图片由后端从本地目录加载，禁止放入网站源码、public 或镜像。没有配置时使用中性标题。平台计费、配额和余额统一用 Credits，运营方自行定价。新增采购价时填写供应商结算币种，调价时沿用该条记录的币种。平台不自动换汇。
+
+公网路径和代理配置见[部署说明](DEPLOYMENT.md)。验收使用 `npm run build` 和 `node scripts/product.test.mjs`，脚本拦截所有请求。
 
 ## 本地开发
 
@@ -93,7 +99,9 @@ docker image save "transit-hub-website:$rev" | gzip > "transit-hub-website-$rev-
 docker compose up -d --no-deps --no-build --pull never transit-hub-website
 ```
 
-website 镜像名固定为 `transit-hub-website`，容器名固定为 `transit-hub-website`。
+镜像与容器名默认均为 `transit-hub-website`，可分别设置 `WEBSITE_IMAGE` 和 `WEBSITE_CONTAINER`。网络由 `HUB_NETWORK` 选择。两端及不同实例使用各自的 `COMPOSE_PROJECT_NAME`。
+
+Dockerfile 的 `NODE_IMAGE`、`NGINX_IMAGE` 和 `NPM_REGISTRY` 可由同名 Compose 构建参数或 `--build-arg` 覆盖，默认使用公共 Node、Nginx 镜像及 npm 官方源。锁文件保留版本和完整性校验。镜像站要提供相同路径及内容，参数中不要放凭据。断网构建须预先缓存目标平台的基础镜像和依赖，或提供内网镜像与 npm 源。
 
 默认 `compose.yml` 将宿主机 `80` 端口映射到 website 容器 `80` 端口：
 
@@ -112,7 +120,6 @@ WEBSITE_HTTP_PORT=127.0.0.1:8081
 
 ```dotenv
 VITE_BASE_URL=/transit-hub
-VITE_CURRENCY=CNY
 ```
 
 然后重启或重新部署容器：
@@ -166,7 +173,7 @@ podman network inspect transit-hub-net
 podman compose ps
 ```
 
-确认后端容器 `transit-hub-server` 和 website 容器 `transit-hub-website` 都在 `transit-hub-net` 中，并且外部只访问 website 暴露端口。website 会通过网络内服务名 `transit-hub:8080` 访问后端。
+以上检查命令使用默认网络名。确认两个容器加入当前实例的网络，外部只访问网站端口，代理目标匹配后端服务名和内部端口。
 
 ## API 与登录
 
@@ -206,7 +213,7 @@ API 金额字段使用十进制整数 micro-Credits 字符串，不提交浮点 
 
 `/traffic` 支持时间范围、API Key/模型搜索多选、Provider、请求结果和统计时区筛选，条件保存在 URL。六类图表展示调用趋势、活跃度和花费、模型/Key 排行、词元与缓存、请求质量；点击排行可继续筛选，匹配日志在独立弹框内分页。
 
-上线时先更新后端。页面并行请求 `/admin/traffic/analytics?include_options=false` 和 `/admin/traffic/options`，图表无需等待筛选项。统计每 30 秒自动刷新，筛选项每 5 分钟更新。切换筛选条件只重新加载统计，手动刷新会同时更新两项。明细弹窗通过 `/admin/logs` 分页查询。统计基于保留日志，默认北京时间今天零点至当前，重置后恢复今天，Credits 汇总显示整数。日期边界和 URL 筛选测试：`node scripts/traffic-filters.test.mjs`。
+上线时先更新后端。页面并行请求 `/admin/traffic/analytics?include_options=false` 和 `/admin/traffic/options`，图表无需等待筛选项。统计每 30 秒自动刷新，筛选项每 5 分钟更新。切换筛选条件只重新加载统计，手动刷新会同时更新两项。明细弹窗通过 `/admin/logs` 分页查询。统计基于保留日志，默认按北京时间从今天零点至当前，可手动切换到 UTC，重置后恢复今天，Credits 汇总显示整数。日期边界和 URL 筛选测试：`node scripts/traffic-filters.test.mjs`。
 
 ## 原生 Credits
 
@@ -240,7 +247,7 @@ node scripts/traffic-filters.test.mjs
 npm run test:enterprise-ui
 ```
 
-浏览器测试只使用合成响应，覆盖三种角色、移动布局和写操作预览。先构建 dist；macOS 默认使用本机 Chrome，其余环境可安装 Playwright Chromium，或设置 `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`。截图默认写入临时目录，可用 `UI_SCREENSHOT_DIR` 改写。容器构建仍使用现有私有 Harbor 基础镜像，需构建环境能够访问该仓库。
+浏览器测试只使用合成响应，覆盖三种角色、移动布局和写操作预览。先构建 dist；macOS 默认使用本机 Chrome，其余环境可安装 Playwright Chromium，或设置 `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`。截图默认写入临时目录，可用 `UI_SCREENSHOT_DIR` 改写。容器构建默认使用公开镜像与 npm 源，可通过 `NODE_IMAGE`、`NGINX_IMAGE`、`NPM_REGISTRY` 构建参数覆盖。
 
 组织与权限页面以列表和树形浏览为主：虚拟组织的创建、成员 CSV 批量调配在对话框中操作；组织架构左侧为可展开的部门树，员工作为部门下的叶子节点，右侧查看所选部门员工。新增／编辑部门、员工详情、所选成员调配及 JSON／CSV 文件导入均通过对话框处理。管理员页不展示常驻创建表单；新增和编辑授权对话框可选择组织与个人范围。`/managed-people` 仅列出当前管理员获授权的个人，策略保存由服务端逐人校验权限。
 

@@ -1,10 +1,14 @@
 services:
   transit-hub-website:
-    image: transit-hub-website
-    container_name: transit-hub-website
+    image: ${WEBSITE_IMAGE:-transit-hub-website}
+    container_name: ${WEBSITE_CONTAINER:-transit-hub-website}
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        NODE_IMAGE: ${NODE_IMAGE:-node:22}
+        NGINX_IMAGE: ${NGINX_IMAGE:-nginx:1.25-alpine}
+        NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmjs.org}
     environment:
       VITE_BASE_URL: ${VITE_BASE_URL:-/}
       VITE_API_BASE_URL: ${VITE_API_BASE_URL:-}
@@ -19,4 +23,5 @@ services:
 
 networks:
   transit-hub-net:
+    name: ${HUB_NETWORK:-transit-hub-net}
     external: true

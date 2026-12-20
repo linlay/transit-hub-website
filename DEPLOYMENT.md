@@ -25,6 +25,12 @@
 - `TRANSIT_HUB_UPSTREAM` 没有默认值，所有部署环境都必须显式配置。
 - 未配置 base path 时默认根路径 `/`；配置 `VITE_BASE_URL=/transit-hub` 时才启用二级路径。
 
+## 公网与内部路径
+
+页面和 API 的公网前缀可分别配置。例如，网站位于 `/ui`，API 位于 `/gateway`，Ingress 将它们分别改写到 `/` 和 `/internal` 时，设置 `VITE_BASE_URL=/ui`、`VITE_API_BASE_URL=/gateway`、`NGINX_BASE_URL=/`、`NGINX_API_BASE_URL=/internal`。确保登录前也能访问公网 API 前缀下的 `/api/product` 和 `/api/product/logo`。
+
+每对前后端共同指定 `HUB_NETWORK`。实例间分开网络和数据目录，分别设置 `COMPOSE_PROJECT_NAME`、`SERVER_CONTAINER`、`WEBSITE_CONTAINER` 及网站宿主端口 `WEBSITE_HTTP_PORT`。若后端设置了 `SERVER_PORT`，同步更新 `TRANSIT_HUB_UPSTREAM`。
+
 ## 部署组合总览
 
 | 部署场景 | 浏览器访问路径 | 前置层是否 rewrite | website 容器实际收到路径 | 必要环境变量 | 说明 |
@@ -286,4 +292,4 @@ sub_filter 'href="/assets/' 'href="/transit-hub/assets/';
 
 ### 本地或服务器上用 Docker 命令吗？
 
-不用。当前环境按 Podman 管理和构建镜像，命令使用 `podman` 和 `podman compose`。
+本文示例使用 Podman。使用 Docker 的环境可以用 `docker` 和 `docker compose`。外层升级与回填工具依赖 Docker Compose 的标签和检查命令。

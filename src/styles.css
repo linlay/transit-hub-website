@@ -2490,8 +2490,10 @@ body {
   box-shadow: inset 0 -1px 0 var(--glass-highlight);
 }
 
-.brand strong { font-size: 15px; letter-spacing: -0.3px; }
-.brand-mark, .login-logo, .playground-avatar {
+.brand strong { font-size: 15px; letter-spacing: -0.3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.login-panel h1 { overflow-wrap: anywhere; }
+.brand-mark, .login-logo { flex: none; object-fit: contain; background: transparent; }
+.playground-avatar {
   border: 1px solid rgba(255, 255, 255, 0.30);
   border-radius: 12px;
   background: var(--glass-accent);

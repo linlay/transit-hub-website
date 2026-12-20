@@ -235,8 +235,8 @@ try{
     assert.equal(await rows.count(),205);
     assert.equal(await nextPage.count(),0);
     if(!isJWTList){
-     await page.getByRole('button',{name:msg('Select keys'),exact:true}).click();
-     await page.getByRole('checkbox',{name:msg('Select all matching keys'),exact:true}).check();
+     await page.getByRole('button',{name:msg(route==='/employee-keys'?'Select users':'Select keys'),exact:true}).click();
+     await page.getByRole('checkbox',{name:msg(route==='/employee-keys'?'Select all matching users':'Select all matching keys'),exact:true}).check();
      assert.equal(await rows.locator('input:checked').count(),205);
      await page.getByRole('button',{name:msg('Batch settings'),exact:true}).click();
      const dialog=page.getByRole('dialog');
@@ -311,7 +311,7 @@ try{
     const table=page.locator('table.key-table');
     const row=table.locator('tbody tr').filter({has:page.getByRole('link',{name:isEmployee?employee.subject:personal.name,exact:true})});
     await row.waitFor();
-    const toggle=page.getByRole('button',{name:msg('Select keys'),exact:true});
+    const toggle=page.getByRole('button',{name:msg(isEmployee?'Select users':'Select keys'),exact:true});
     assert.equal(await toggle.evaluate(button=>button.nextElementSibling?.matches('label.search')),true);
     await toggle.click();
     const batchSettings=page.getByRole('button',{name:msg('Batch settings'),exact:true});
@@ -588,7 +588,7 @@ try{
     assert.deepEqual(await modelMenu.locator('a span').allTextContents(),['Models','Channels','Playground'].map(key=>msg(key)));
     if(route==='/'){
      const accessMenu=page.getByRole('region',{name:msg('Org & access'),exact:true});
-     const labels=['Virtual orgs','Org directory','Auth keys','Grant keys',...(role==='super_admin'?['Admins']:[])];
+     const labels=['Virtual orgs','Org directory','JWT auth','Grant keys',...(role==='super_admin'?['Admins']:[])];
      assert.deepEqual(await accessMenu.locator('a span').allTextContents(),labels.map(key=>msg(key)));
     }
    }

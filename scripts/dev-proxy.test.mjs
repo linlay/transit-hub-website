@@ -39,7 +39,7 @@ try {
     const proxy = loaded.config.server.proxy;
     const match = pathname => Object.entries(proxy).find(([key]) => key.startsWith("^") ? new RegExp(key).test(pathname) : pathname.startsWith(key));
     for (const endpoint of [
-      "/admin/auth/me", "/api/me", "/v1/models", "/bailian/v1/test", "/minimax/v1/test",
+      "/admin/auth/me", "/api/product", "/api/product/logo", "/api/me", "/v1/models", "/bailian/v1/test", "/minimax/v1/test",
       "/v2/video_generation", "/v2/query/video_generation/test",
     ]) {
       const matched = match(prefix + endpoint);

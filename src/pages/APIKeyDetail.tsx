@@ -40,7 +40,7 @@ export function APIKeyDetail() {
   const confirm = useConfirm();
   const backTo = typeof state?.from === "string" && /^\/(?:grant-keys|api-keys|employee-keys)(?:\?|$)/.test(state.from) ? state.from : isEmployee ? "/employee-keys" : "/grant-keys";
   const queryClient = useQueryClient();
- const restoreDefaults=useMutation({mutationFn:()=>request(`/admin/api-keys/${id}/policy-mode`,"PATCH",{policy_mode:"default",dry_run:false,reason:t("Restore the current employee default policy")}),onSuccess:()=>queryClient.invalidateQueries()});
+ const restoreDefaults=useMutation({mutationFn:()=>request(`/admin/api-keys/${id}/policy-mode`,"PATCH",{policy_mode:"default",dry_run:false,reason:t("Restore the current user default policy")}),onSuccess:()=>queryClient.invalidateQueries()});
   const [logsOpen, setLogsOpen] = useState(false);
   const [bucket, setBucket] = useState("day");
   const [range, setRange] = useState("14d");
@@ -161,7 +161,7 @@ export function APIKeyDetail() {
         {key.name !== employeeIdentity?.subject ? <strong>{key.name}</strong> : null}
         {employeeIdentity ? <>
           <span>{t("Unique identifier")}: <code>{employeeIdentity.subject}</code></span>
-          <span>{t("Policy:")} {t(key.policy_mode === "default" ? key.policy_overrides ? "Employee defaults with overrides" : "Follow current employee defaults" : "Custom")}</span>
+          <span>{t("Policy:")} {t(key.policy_mode === "default" ? key.policy_overrides ? "User defaults with overrides" : "Follow current user defaults" : "Custom")}</span>
         </> : null}
       </div>
     ) : null}
@@ -170,7 +170,7 @@ export function APIKeyDetail() {
         {t("Restore defaults")}
       </button>
     ) : null}
-    <IconButton label={t(isEmployee ? "Back to authentication keys" : "Back to API keys")} onClick={() => navigate(backTo)}><ArrowLeft size={16} /></IconButton>
+    <IconButton label={t(isEmployee ? "Back to authenticated users" : "Back to API keys")} onClick={() => navigate(backTo)}><ArrowLeft size={16} /></IconButton>
     <RefreshButton disabled={!id} isRefreshing={isRefreshing} onClick={refreshDetail} />
     {employeeIdentity && restoreDefaults.error ? <span role="alert" className="employee-auth-policy-error error-text">{restoreDefaults.error.message}</span> : null}
   </>, [
@@ -377,7 +377,7 @@ export function APIKeyDetail() {
               {key.status === "active" ? (
                 <IconButton label={t("Inactive")} className="icon-text" disabled={inactive.isPending} onClick={() => confirm({ message: t("Inactive {name}?", { name: key.name }), action: () => inactive.mutateAsync() })} type="button"><Ban size={16} /></IconButton>
               ) : null}
-              <IconButton label={t("Delete")} className="icon-text danger" disabled={remove.isPending} onClick={() => confirm({ message: t(isEmployee ? "Delete employee {name}? Their next authenticated request will register a new user with fresh usage and current defaults. Historical records will be kept." : "Delete {name}?", { name: key.name }), label: t("Delete"), action: () => remove.mutateAsync() })} type="button"><Trash2 size={16} /></IconButton>
+              <IconButton label={t("Delete")} className="icon-text danger" disabled={remove.isPending} onClick={() => confirm({ message: t(isEmployee ? "Delete authenticated user {name}? Their next authenticated request will register a new user with fresh usage and current defaults. Historical records will be kept." : "Delete {name}?", { name: key.name }), label: t("Delete"), action: () => remove.mutateAsync() })} type="button"><Trash2 size={16} /></IconButton>
               {savedMessage ? <span className="saved-text">{t("Saved")}</span> : null}
               <IconButton label={t("Save")} className="primary" disabled={update.isPending} form="api-key-settings" type="submit"><Save size={16} /></IconButton>
             </div>

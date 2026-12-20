@@ -5,7 +5,7 @@ import { RefreshButton } from "../components/RefreshButton";
 import { useState,type FormEvent } from "react";
 import { useMutation,useQuery,useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api";
-import { API_BASE_URL } from "../lib/env";
+import { runtimeAPIBaseURL } from "../lib/env";
 import { enterpriseRequest as request,type Row } from "../lib/enterprise";
 import { asList,fullDate,scopeDescriptions,scopeLabels,tokenStatus } from "../lib/integration";
 import { dateTime } from "../lib/format";
@@ -15,8 +15,8 @@ import { QueryFeedback } from "../components/QueryFeedback";
 import { CopyValueButton } from "../components/CopyValueButton";
 import { CopyableCodeBlock } from "../components/CopyableCodeBlock";
 const allScopes=['read','ops','config','principals','org','directory','keys:reveal'];
-function endpoint(){return `${window.location.origin}${API_BASE_URL}/mcp`;}
-function config(token:string){return JSON.stringify({mcpServers:{'transit-hub':{type:'http',url:endpoint(),headers:{Authorization:`Bearer ${token}`}}}},null,2);}
+function endpoint(){return `${runtimeAPIBaseURL()}/mcp`;}
+function config(token:string){return JSON.stringify({mcpServers:{gateway:{type:'http',url:endpoint(),headers:{Authorization:`Bearer ${token}`}}}},null,2);}
 function tokenScopes(token:Row){return asList(token.scopes).map(String);}
 export function MCPAccess(){
  const {t,locale}=useI18n();const me=useQuery({queryKey:['me'],queryFn:api.me});const tokens=useQuery({queryKey:['mcp-tokens'],queryFn:()=>request<{items:Row[];available_scopes?:string[]}>('/admin/mcp-tokens')});

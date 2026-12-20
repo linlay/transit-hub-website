@@ -12,6 +12,8 @@ NGINX_CONF="$TMP_DIR/nginx/default.conf"
 check_model_api_locations() {
   prefix="$1"
   upstream="$2"
+  grep -F "location ${prefix}/api/ {" "$NGINX_CONF" >/dev/null
+  grep -F "proxy_pass $upstream/api/;" "$NGINX_CONF" >/dev/null
   for path in v1 v1beta v2 anthropic/v1/models; do
     sed -n "\|location ${prefix}/${path}/ {|,\|^    }|p" "$NGINX_CONF" > "$TMP_DIR/model-api-location"
     grep -F "proxy_pass $upstream/$path/;" "$TMP_DIR/model-api-location" >/dev/null
@@ -126,4 +128,11 @@ grep -F 'location = /mcp' "$NGINX_CONF" >/dev/null
 grep -F 'proxy_buffering off;' "$NGINX_CONF" >/dev/null
 check_model_api_locations '' http://transit-hub:8080
 
+# Public API and website can have different rewrite targets.
+DIST_SOURCE="$DIST_SOURCE" HTML_ROOT="$HTML_ROOT" NGINX_CONF="$NGINX_CONF" \
+VITE_BASE_URL=/console VITE_API_BASE_URL=/gateway NGINX_BASE_URL=/ NGINX_API_BASE_URL=/internal \
+TRANSIT_HUB_UPSTREAM=http://example:8090 sh "$ROOT_DIR/scripts/prepare-nginx.sh"
+grep -F 'apiBaseUrl: "/gateway"' "$HTML_ROOT/runtime-config.js" >/dev/null
+grep -F 'location /internal/admin/ {' "$NGINX_CONF" >/dev/null
+grep -F 'location /internal/api/ {' "$NGINX_CONF" >/dev/null
 printf 'prepare-nginx runtime base path test passed\n'

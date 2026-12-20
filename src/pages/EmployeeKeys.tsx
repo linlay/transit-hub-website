@@ -59,7 +59,7 @@ export function EmployeeKeys() {
   const refreshing = settings.isFetching || keys.isFetching;
   usePageActions(<>
     {policySaved ? <span className="saved-text" role="status">{t("Saved")}</span> : null}
-    <IconButton label={t("Authentication key defaults")} disabled={!settings.data || editingPolicy !== null} onClick={() => { if (settings.data) { setPolicySaved(false); setEditingPolicy(settings.data); } }}><Settings size={16} /></IconButton>
+    <IconButton label={t("JWT user defaults")} disabled={!settings.data || editingPolicy !== null} onClick={() => { if (settings.data) { setPolicySaved(false); setEditingPolicy(settings.data); } }}><Settings size={16} /></IconButton>
     {settings.data?.enabled === false
       ? <StatusPill active={false} label="Disabled" />
       : <RefreshButton disabled={!settings.data} isRefreshing={refreshing} onClick={() => Promise.all([settings.refetch(), keys.refetch()])} />}
@@ -90,7 +90,7 @@ export function EmployeeKeys() {
     {editingPolicy ? <EmployeeDefaultPolicyForm initialPolicy={editingPolicy} onCancel={() => setEditingPolicy(null)} onSaved={() => { setEditingPolicy(null); setPolicySaved(true); void settings.refetch(); }} /> : null}
     <section className="panel credential-panel">
       <div className="toolbar filters key-list-filters">
-        <IconButton label={t(selecting ? "Cancel selection" : "Select keys")} aria-pressed={selecting} onClick={toggleSelectionMode}><ListChecks size={16} /></IconButton>
+        <IconButton label={t(selecting ? "Cancel selection" : "Select users")} aria-pressed={selecting} onClick={toggleSelectionMode}><ListChecks size={16} /></IconButton>
         <label className="search"><Search size={16} /><input aria-label={t("Search identifiers or usernames")} placeholder={t("Search identifiers or usernames")} value={search} onChange={event => setFilters({ search: event.target.value, offset: null })} /></label>
         <Select aria-label={t("Status")} value={status} onChange={event => setFilters({ status: event.target.value, offset: null })}>
           <option value="all">{t("All statuses")}</option><option value="active">{t("Active")}</option><option value="disabled">{t("Disabled")}</option>
@@ -104,7 +104,7 @@ export function EmployeeKeys() {
       <div className="table-wrap credential-table-wrap data-table-scroll">
         <table className={`credential-table key-table employee-keys-table pinned-table${selecting ? " has-selection" : ""}`}>
           <thead><tr>
-            {selecting ? <th className="select-cell"><input aria-label={t(pagination.limit ? "Select all keys on this page" : "Select all matching keys")} checked={allVisibleSelected} disabled={selectionPending || !visibleKeys.length} onChange={toggleAllVisible} type="checkbox" /></th> : null}
+            {selecting ? <th className="select-cell"><input aria-label={t(pagination.limit ? "Select all users on this page" : "Select all matching users")} checked={allVisibleSelected} disabled={selectionPending || !visibleKeys.length} onChange={toggleAllVisible} type="checkbox" /></th> : null}
             <th className="credential-name-col">{t("Unique identifier")}</th><th className="credential-status-col">{t("Status")}</th><th className="key-models-col">{t("Models")}</th>
             <th className="key-period-col">{t("Period")}</th>
             <SortHeader className="numeric key-spend-col" sort={sort} sortKey="used_microcredits" onSort={toggleSort} title={t("Sort by cumulative usage")} hint={<span className="key-column-hint">Credits</span>}>{t("Spent")}</SortHeader>

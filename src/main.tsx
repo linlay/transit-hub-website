@@ -7,6 +7,7 @@ import { QueryFeedback } from "./components/QueryFeedback";
 import { ConfirmProvider } from "./components/ConfirmProvider";
 import { TooltipProvider } from "./components/TooltipProvider";
 import { api, APIError } from "./lib/api";
+import { loadProduct } from "./lib/product";
 import { APP_BASE_URL } from "./lib/env";
 import { I18nProvider, useI18n } from "./lib/i18n";
 import { ThemeProvider } from "./lib/theme";
@@ -55,7 +56,7 @@ function RequireAuth() {
   const { t } = useI18n();
   const location = useLocation();
   const me = useQuery({ queryKey: ["me"], queryFn: api.me });
-  if (me.isLoading) return <div className="boot">{t("Loading Transit Hub...")}</div>;
+  if (me.isLoading) return <div className="boot">{t("Loading...")}</div>;
   if (me.error instanceof APIError && me.error.status === 401) return <Navigate to="/login" replace />;
   if (me.isError) return <div className="boot"><QueryFeedback query={me} /></div>;
   const role = me.data?.role ?? "super_admin";
@@ -125,11 +126,13 @@ function App() {
   );
 }
 
-ReactDOM.createRoot(document.getElementById("root")!).render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>,
-);
+void loadProduct().then(() => {
+  ReactDOM.createRoot(document.getElementById("root")!).render(
+    <React.StrictMode>
+      <App />
+    </React.StrictMode>,
+  );
+});
 
 // Pointer focus stays subtle; keyboard navigation always retains a visible ring.
 document.addEventListener("keydown", event => { if (event.key === "Tab") document.documentElement.dataset.inputMode = "keyboard"; }, true);

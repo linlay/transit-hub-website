@@ -49,7 +49,7 @@ export function modelCurlExample(model: AdminModel): string {
   } else if (model.protocol === "openai" && model.type === "image-generation") {
     body = {
       model: model.public_model,
-      prompt: "a clean transit hub at sunrise",
+      prompt: "a quiet lake at sunrise",
       size: "1024x1024",
       response_format: "b64_json",
     };
@@ -108,7 +108,7 @@ export function modelYAMLExample(model: AdminModel): string {
 
 export function providerConfigFilename(model: AdminModel): string {
   const name = model.provider.toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "") || "provider";
-  return `CONFIG_DIR/providers/${name}.yaml`;
+  return `CONFIG_DIR/providers/${name}.yml`;
 }
 
 export function providerAPIKeyEnv(model: AdminModel): string {

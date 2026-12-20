@@ -1,3 +1,4 @@
+import { product } from "./product";
 import { createContext, ReactNode, useContext, useEffect, useMemo, useState } from "react";
 import { setFormatLocale } from "./format";
 import { enterpriseZhCN } from "./enterprise-i18n";
@@ -22,7 +23,7 @@ const zhCN: Record<string, string> = {
   "Search names or identifiers": "搜索姓名、密钥名称或标识",
   "Invert selection": "反选",
   "{count} selected in {total} matches": "{total} 条匹配，已选 {count} 条",
-  "Employee key": "员工密钥",
+  "Authenticated user": "认证用户",
   "JWT-issued key": "JWT 签发的密钥",
   "Setting to update": "设置项目",
   "Update model permissions": "模型权限",
@@ -43,12 +44,12 @@ const zhCN: Record<string, string> = {
   "{count} records are already at or above a new limit.": "{count} 条记录的当前用量已达到或超过新上限。",
   "Current window usage is unavailable for some records.": "部分记录的当前周期用量暂不可用。",
   "New limit reached": "用量已达新上限",
-  "Employee defaults with overrides": "跟随员工默认（含单独设置）",
+  "User defaults with overrides": "跟随用户默认策略（含单独设置）",
   "Calendar": "日历",
   "Previous month": "上个月",
   "Next month": "下个月",
-  "Authentication key defaults": "全局默认策略",
-  "Defaults apply to new employees and fields that follow employee defaults.": "默认策略适用于新建员工记录及跟随默认策略的字段。",
+  "JWT user defaults": "全局默认策略",
+  "Defaults apply to new users and to fields that inherit the default policy.": "默认策略适用于新建用户及跟随默认策略的字段。",
 
   "Speech synthesis": "语音合成",
   "Per character": "按字符",
@@ -172,19 +173,18 @@ const zhCN: Record<string, string> = {
   Ascending: "升序",
   Descending: "降序",
   Unsorted: "未排序",
-  "Transit Hub": "Transit Hub",
   "Admin Console": "管理控制台",
   Dashboard: "仪表盘",
   "API Keys": "API 密钥",
   "JWT Grants": "JWT 授权",
   "Authorization keys": "授权型密钥",
   "Grant keys": "授权型密钥",
-  "Authentication keys": "认证型密钥",
-  "Auth keys": "认证型密钥",
+  "Authenticated users": "认证用户",
+  "JWT auth": "JWT 认证",
   "Identity claim": "身份属性",
   "Unique identifier": "唯一标识",
   "Search identifiers": "搜索唯一标识",
-  "Back to authentication keys": "返回认证型密钥",
+  "Back to authenticated users": "返回认证用户列表",
   "Audience": "受众",
   "Issuer": "签发方",
   "{count} records": "共 {count} 条记录",
@@ -197,7 +197,6 @@ const zhCN: Record<string, string> = {
   Users: "用户",
   Refresh: "刷新",
   Logout: "退出登录",
-  "Loading Transit Hub...": "正在加载 Transit Hub...",
   Requests: "请求数",
   "Request metrics": "请求",
   Tokens: "词元（Token）",
@@ -305,6 +304,9 @@ const zhCN: Record<string, string> = {
   "Delete selected": "删除所选",
   "Cancel selection": "退出多选",
   "Select keys": "多选",
+  "Select users": "多选用户",
+  "Select all matching users": "全选符合筛选条件的用户",
+  "Select all users on this page": "全选当前页用户",
   "Delete by Issuer JTI": "按签发 JTI 删除",
   Source: "来源",
   Quota: "配额",
@@ -410,7 +412,7 @@ const zhCN: Record<string, string> = {
   "Model details failed to load.": "模型详情加载失败。",
   "Model details": "模型详情",
   "Model and route": "模型与路由",
-  "Runtime mapping currently loaded by Transit Hub": "Transit Hub 当前加载的运行态映射",
+  "Current routing configuration": "当前生效的路由配置",
   Owner: "所有者",
   "Provider Base URL": "供应商 Base URL",
   "Configured pool": "配置池",
@@ -420,7 +422,7 @@ const zhCN: Record<string, string> = {
   "Upstream endpoint": "上游端点",
   "The route override references unavailable pool {pool}. Requests will fail until the override is fixed or cleared.": "路由覆盖指向不可用的池 {pool}。在修复或清除覆盖前，请求将失败。",
   "Connect a client": "连接客户端",
-  "Call Transit Hub with a client API key allowed to use this model": "使用已获准调用此模型的客户端 API 密钥访问 Transit Hub",
+  "Use a client API key authorized for this model": "使用已获准调用此模型的客户端 API 密钥",
   "Request URL": "请求地址",
   Authentication: "鉴权方式",
   "curl example": "curl 示例",
@@ -539,11 +541,9 @@ const zhCN: Record<string, string> = {
   "Close result": "关闭结果",
   "Close dialog": "关闭弹窗",
   "Admin login": "管理员登录",
-  "Sign in to manage Transit Hub": "登录以管理 Transit Hub",
-  "Sign in with your internal admin account.": "使用内部管理员账号登录。",
   Username: "用户名",
-  "Delete employee {name}? Their next authenticated request will register a new user with fresh usage and current defaults. Historical records will be kept.": "删除员工 {name}？下次认证请求将按当前默认策略注册新用户，用量重新累计。历史记录会保留。",
-  "Search identifiers or usernames": "搜索员工编号或用户名",
+  "Delete authenticated user {name}? Their next authenticated request will register a new user with fresh usage and current defaults. Historical records will be kept.": "删除认证用户 {name}？下次认证请求将按当前默认策略注册新用户，用量重新累计。历史记录会保留。",
+  "Search identifiers or usernames": "搜索用户标识或用户名",
   Password: "密码",
   "Show password": "显示密码",
   "Hide password": "隐藏密码",
@@ -638,6 +638,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     setFormatLocale(locale);
     document.documentElement.lang = locale;
+    document.title = product.name || dictionaries[locale]["Admin Console"] || "Admin Console";
   }, [locale]);
 
   const value = useMemo<I18nContextValue>(() => {

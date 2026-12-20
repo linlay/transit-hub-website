@@ -1,5 +1,7 @@
+import { product } from "../lib/product";
+import { ProductLogo } from "../components/ProductLogo";
 import { IconButton } from "../components/IconButton";
-import { Eye, EyeOff, LogIn, RadioTower } from "lucide-react";
+import { Eye, EyeOff, LogIn } from "lucide-react";
 import { FormEvent, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
@@ -29,11 +31,9 @@ export function Login() {
   return (
     <main className="login-screen">
       <form className="login-panel" onSubmit={submit}>
-        <div className="login-logo">
-          <RadioTower size={24} />
-        </div>
-        <h1>Transit Hub</h1>
-        <p>{t("Sign in with your internal admin account.")}</p>
+        <ProductLogo className="login-logo" />
+        <h1>{product.name || t("Sign in")}</h1>
+        {product.name && <p>{t("Sign in")}</p>}
         <label>
           {t("Username")}
           <input value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="username" />
