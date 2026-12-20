@@ -5,7 +5,8 @@ import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api";
 import { enterpriseRequest as request, type Row } from "../lib/enterprise";
-import { billingObject, priceDraft, pricePayload, type PriceDraft } from "../lib/finance";
+import { billingObject, priceDraft, pricePayload, type BillingMode } from "../lib/finance";
+import { modelBillingModes, modelProtocols } from "../lib/modelProtocols";
 import { enterpriseValueLabel } from "../lib/enterprise-labels";
 import { dateTime } from "../lib/format";
 import { useI18n } from "../lib/i18n";
@@ -39,18 +40,106 @@ export function Pricing() {
  {dialog?.kind==="details"&&dialog.price&&<ManagementDialog title={`${t("Price details")} · ${dialog.price.public_model}`} onClose={()=>setDialog(null)} showCloseAction={false}><p className="finance-note">{String(dialog.price.protocol)} · Credits</p><PriceRuleSummary price={dialog.price}/><div className="dialog-actions"><button onClick={()=>setDialog({kind:"history",price:dialog.price})}>{t("Version history")}</button><button className="primary" onClick={()=>setDialog({kind:"edit",price:dialog.price})}>{t("Edit price")}</button></div></ManagementDialog>}
  </section>;
 }
-function ModelPriceEditor({price,existing,onClose}:{price?:Row;existing:Row[];onClose:()=>void}) {
- const {t}=useI18n();const client=useQueryClient();const models=useQuery({queryKey:["models"],queryFn:api.models});
- const [protocol,setProtocol]=useState(String(price?.protocol??"openai"));const [model,setModel]=useState(String(price?.public_model??""));const [draft,setDraft]=useState<PriceDraft>(()=>priceDraft(price));const [error,setError]=useState("");
- const save=useMutation({mutationFn:(body:Row)=>request(price?`/admin/model-prices/${encodeURIComponent(String(price.id))}`:"/admin/model-prices",price?"PATCH":"POST",body),onSuccess:()=>{void client.invalidateQueries({queryKey:["prices"]});void client.invalidateQueries({queryKey:["price-versions"]});onClose();}});
- const modes: PriceDraft["mode"][] =
-  protocol === "gemini" ? ["free"] :
-  protocol === "dashscope_asr" ? ["audio_seconds","free"] :
-  protocol === "dashscope_tts" || protocol === "minimax_tts" ? ["characters","free"] :
-  protocol === "minimax_video_v2" ? ["tokens","free"] : ["tokens","image","free"];
- const effectiveDraft: PriceDraft = modes.includes(draft.mode) ? draft : {...draft, mode:modes[0]};
- function submit(event:FormEvent){event.preventDefault();if(save.isPending)return;try{if(!price&&existing.some(row=>row.protocol===protocol&&row.public_model===model.trim()))throw new Error(t("This model already has a price. Edit the existing price instead."));save.mutate({protocol,public_model:model.trim(),unit:"CREDITS",...pricePayload(effectiveDraft)});setError("");}catch(e){setError(t(e instanceof Error?e.message:String(e)));}}
- return <ManagementDialog title={t(price?"Edit price":"Add price")} onClose={onClose} busy={save.isPending} showCloseAction={false}><form onSubmit={submit}><p className="finance-note">{t("Saving creates a price version and takes effect immediately. Historical charges remain unchanged.")}</p><div className="enterprise-grid"><Field label={t("Protocol")}><Select disabled={!!price} value={protocol} onChange={e=>setProtocol(e.target.value)}>{["openai","anthropic","gemini","dashscope_tts","minimax_tts","dashscope_asr","minimax_video_v2"].map(value=><option key={value}>{value}</option>)}</Select></Field><Field label={t("Public model")}><input required readOnly={!!price} value={model} onChange={e=>setModel(e.target.value)} list="price-model-options"/></Field><datalist id="price-model-options">{models.data?.items.filter(row=>row.protocol===protocol).map(row=><option key={row.public_model} value={row.public_model}>{row.display_name}</option>)}</datalist>{protocol === "gemini" ? <Field label={t("Billing mode")}>{t("Free")}</Field> : <BillingModeSelect value={effectiveDraft.mode} modes={modes} onChange={mode=>setDraft({...draft,mode,images:mode==="image"&&!draft.images.length?[{size:"",quality:"",amount:""}]:draft.images})}/>}</div><PriceRuleFields value={effectiveDraft} onChange={setDraft} unit="Credits"/>{(error||save.error)&&<p className="error-text" role="alert">{error||save.error?.message}</p>}<div className="dialog-actions"><button type="button" disabled={save.isPending} onClick={onClose}>{t("Cancel")}</button><button className="primary" type="submit" disabled={save.isPending||!model.trim()||!!price&&!billingObject(price.billing)}>{t(save.isPending?"Processing...":effectiveDraft.mode==="free"?"Save as free":"Save price")}</button></div></form></ManagementDialog>;
+function ModelPriceEditor({price, existing, onClose}: {price?: Row; existing: Row[]; onClose: () => void}) {
+  const { t } = useI18n();
+  const client = useQueryClient();
+  const models = useQuery({ queryKey: ["models"], queryFn: api.models });
+  const [protocol, setProtocol] = useState(String(price?.protocol ?? modelProtocols[0].id));
+  const [model, setModel] = useState(String(price?.public_model ?? ""));
+  const [draft, setDraft] = useState(() => price ? priceDraft(price) : { ...priceDraft(), mode: modelBillingModes(protocol)[0] });
+  const [error, setError] = useState("");
+  const save = useMutation({
+    mutationFn: (body: Row) => request(price ? `/admin/model-prices/${encodeURIComponent(String(price.id))}` : "/admin/model-prices", price ? "PATCH" : "POST", body),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ["prices"] });
+      void client.invalidateQueries({ queryKey: ["price-versions"] });
+      onClose();
+    },
+  });
+  const options = models.data?.items.filter(row => row.protocol === protocol) ?? [];
+  const publicModel = model.trim();
+  const selected = options.find(row => row.public_model === publicModel);
+  const modes = modelBillingModes(protocol, selected?.type);
+  const video = protocol === "minimax_video_v2";
+  const validMode = modes.includes(draft.mode);
+
+  function changeProtocol(next: string) {
+    setProtocol(next);
+    setModel("");
+    setDraft({ ...priceDraft(), mode: modelBillingModes(next)[0] });
+    setError("");
+    save.reset();
+  }
+
+  function changeModel(next: string) {
+    // Never carry a completed model's rates or free selection to another alias.
+    const nextModel = options.find(row => row.public_model === next.trim());
+    const nextModes = modelBillingModes(protocol, nextModel?.type);
+    if ((selected && publicModel !== next.trim()) || !nextModes.includes(draft.mode)) {
+      setDraft({ ...priceDraft(), mode: nextModes[0] });
+    }
+    setModel(next);
+    setError("");
+    save.reset();
+  }
+
+  function changeMode(mode: BillingMode) {
+    const fresh = priceDraft();
+    if (mode === "image") fresh.images.push({ size: "", quality: "", amount: "" });
+    setDraft({ ...fresh, mode });
+    setError("");
+    save.reset();
+  }
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    if (save.isPending || !publicModel || !validMode) return;
+    try {
+      if (!price && existing.some(row => row.protocol === protocol && row.public_model === publicModel)) {
+        throw new Error("This model already has a price. Edit the existing price instead.");
+      }
+      // Video usage has no cache counters. Clear any legacy values on PATCH as well.
+      const payload = pricePayload(video ? {
+        ...draft, cacheHit: "", cacheWrite: "",
+        tiers: draft.tiers.map(tier => ({ ...tier, cacheHit: "" })),
+      } : draft);
+      if (video && draft.mode === "tokens" && payload.input_microcredits_per_1m_tokens === "0" && payload.output_microcredits_per_1m_tokens === "0") {
+        throw new Error("Enter a nonzero input or output price, or explicitly select Free.");
+      }
+      save.mutate({ protocol, public_model: publicModel, unit: "CREDITS", ...payload });
+      setError("");
+    } catch (e) {
+      setError(t(e instanceof Error ? e.message : String(e)));
+    }
+  }
+
+  return <ManagementDialog title={t(price ? "Edit price" : "Add price")} onClose={onClose} busy={save.isPending} showCloseAction={false}>
+    <form onSubmit={submit}>
+      <p className="finance-note">{t("Saving creates a price version and takes effect immediately. Historical charges remain unchanged.")}</p>
+      <div className="enterprise-grid">
+        <Field label={t("Protocol")}>
+          <Select disabled={!!price || save.isPending} value={protocol} onChange={e => changeProtocol(e.target.value)}>
+            {modelProtocols.map(({ id }) => <option key={id} value={id}>{id}</option>)}
+          </Select>
+        </Field>
+        <Field label={t("Public model")}>
+          <input required readOnly={!!price || save.isPending} value={model} onChange={e => changeModel(e.target.value)} list="price-model-options"/>
+        </Field>
+        <datalist id="price-model-options">{options.map(row => <option key={row.public_model} value={row.public_model}>{row.display_name}</option>)}</datalist>
+        <BillingModeSelect value={validMode ? draft.mode : ""} modes={modes} onChange={changeMode}/>
+      </div>
+      {video && <p className="finance-note">{t("Video tasks use the price saved at submission. Successful tasks are billed once using reported input and output tokens.")}</p>}
+      {validMode && <PriceRuleFields value={draft} onChange={setDraft} unit="Credits" showCache={!video}/>}
+      {!validMode && <p className="error-text" role="alert">{t("Select a billing mode supported by this model.")}</p>}
+      {(error || save.error) && <p className="error-text" role="alert">{error || save.error?.message}</p>}
+      <div className="dialog-actions">
+        <button type="button" disabled={save.isPending} onClick={onClose}>{t("Cancel")}</button>
+        <button className="primary" type="submit" disabled={save.isPending || !publicModel || !validMode || !!price && !billingObject(price.billing)}>
+          {t(save.isPending ? "Processing..." : draft.mode === "free" ? "Save as free" : "Save price")}
+        </button>
+      </div>
+    </form>
+  </ManagementDialog>;
 }
 function PriceHistory({price,onClose}:{price:Row;onClose:()=>void}) {
  const {t}=useI18n();const history=useQuery({queryKey:["price-versions",price.id],queryFn:()=>request<{items:Row[]}>(`/admin/model-prices/${encodeURIComponent(String(price.id))}/versions`)});

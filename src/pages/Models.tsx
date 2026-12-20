@@ -15,6 +15,7 @@ import { api } from "../lib/api";
 import { modelTypeLabel, modelTypeLabels } from "../lib/enterprise-labels";
 import { useI18n } from "../lib/i18n";
 import { PAGE_REFETCH_INTERVAL_MS } from "../lib/query";
+import { modelProtocols } from "../lib/modelProtocols";
 import type { AdminModel } from "../lib/types";
 
 export function Models() {
@@ -87,13 +88,7 @@ export function Models() {
             >
             <Select aria-label={t("Filter by protocol")} value={protocol} onChange={(event) => setFilter("protocol", event.target.value)}>
               <option value="">{t("All protocols")}</option>
-              <option value="openai">OpenAI</option>
-              <option value="anthropic">Anthropic</option>
-              <option value="gemini">Gemini</option>
-              <option value="dashscope_tts">DashScope TTS</option>
-              <option value="dashscope_asr">DashScope ASR</option>
-              <option value="minimax_tts">MiniMax TTS</option>
-              <option value="minimax_video_v2">MiniMax Video V2</option>
+              {modelProtocols.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
             </Select>
             <Select aria-label={t("Filter by model type")} value={type} onChange={(event) => setFilter("type", event.target.value)}>
               <option value="">{t("All model types")}</option>

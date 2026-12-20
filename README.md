@@ -194,6 +194,14 @@ podman compose ps
 
 API 金额字段使用十进制整数 micro-Credits 字符串，不提交浮点 Credits。前后端需配套发布；Desktop 的后续接入契约位于 server 的 `docs/credits-api.md`。
 
+### MiniMax H3 视频定价
+
+1. 在 Models 按 MiniMax Video V2 筛选，核对公开模型名。进入 Pricing，点击“添加价格”，选择 `minimax_video_v2`。
+2. 分别为 `MiniMax-H3` 和 `MiniMax-H3-Lite` 新增一条价格。两者独立生效。切换协议会清空旧模型和费率。按 Token 计费时，分别填写每百万输入和输出 Token 的 Credits 价格，最多六位小数，至少一项大于零。免收 Credits 时须主动选择“免费”并确认保存。
+3. 保存后核对列表中的输入和输出价格。调价时点击对应行的“编辑价格”，协议与公开模型名固定，可在“版本历史”查看原价。新价格只影响后续提交。已提交任务在成功后按提交时的价格版本与上游实报用量结算一次。删除价格会阻止新提交，已有任务仍可查询和结算。
+
+本地回归先执行 `npm run build`，再运行 `node scripts/pricing-admission.test.mjs`。脚本使用模拟管理接口和测试费率，不连接真实上游。
+
 ### Traffic 分析页
 
 `/traffic` 支持时间范围、API Key/模型搜索多选、Provider、请求结果和统计时区筛选，条件保存在 URL。六类图表展示调用趋势、活跃度和花费、模型/Key 排行、词元与缓存、请求质量；点击排行可继续筛选，匹配日志在独立弹框内分页。
