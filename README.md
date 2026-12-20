@@ -190,6 +190,8 @@ podman compose ps
 
 额度、消费和公开模型价格统一使用原生 Credits，不进行人民币换算。Key/JWT 创建与编辑支持总 Credits 额度及“不限”，窗口额度同样使用 Credits。Key 详情的生命周期累计消费独立于可清理的日志报表，允许显示负余额。价格支持文本缓存读写、图片尺寸/质量规则和显式免费。
 
+上线前请在 Pricing 按实际协议和公开模型名逐项配置 Credits。缺价或删除价格后，网关会在转发前拒绝新调用，包括无金额限制的个人和组织调用，以及 Playground 对话、连通性测试和自动恢复探测。采购价不能替代 Credits。仅在确认由其他系统计费或确实免收 Credits 时选择“保存为免费”，上游仍可能收费。Gemini 当前仅支持显式免费。
+
 API 金额字段使用十进制整数 micro-Credits 字符串，不提交浮点 Credits。前后端需配套发布；Desktop 的后续接入契约位于 server 的 `docs/credits-api.md`。
 
 ### Traffic 分析页
