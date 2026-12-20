@@ -1,10 +1,19 @@
 import { runtimeAPIBaseURL } from "./env";
 import type { AdminModel } from "./types";
 
+function isGeminiStream(model: AdminModel) {
+  return model.protocol === "gemini" && model.gateway_path?.endsWith(":streamGenerateContent");
+}
+
+export function geminiGenerateExample(model: AdminModel): string {
+  if (!isGeminiStream(model)) return "";
+  return modelCurlExample({ ...model, gateway_path: model.gateway_path?.replace(/:streamGenerateContent$/, ":generateContent") });
+}
+
 export function modelGatewayURL(model: AdminModel): string {
   if (!model.gateway_path) return "";
   if (model.protocol === "dashscope_asr") return new URL(`${runtimeAPIBaseURL()}${model.gateway_path}`, location.origin).href.replace(/^http/, "ws");
-  return `${runtimeAPIBaseURL()}${model.gateway_path}${model.protocol === "gemini" ? "?alt=sse" : ""}`;
+  return `${runtimeAPIBaseURL()}${model.gateway_path}${isGeminiStream(model) ? "?alt=sse" : ""}`;
 }
 
 export function modelAuthHeader(protocol: string): string {
@@ -49,7 +58,7 @@ export function modelCurlExample(model: AdminModel): string {
   }
 
   return [
-    `curl -sS${model.protocol === "gemini" ? " -N" : ""} ${shellQuote(url)} \\`,
+    `curl -sS${isGeminiStream(model) ? " -N" : ""} ${shellQuote(url)} \\`,
     `  -H "${modelAuthHeader(model.protocol)}" \\`,
     `  -H "Content-Type: application/json" \\`,
     `  -d ${shellQuote(JSON.stringify(body, null, 2))}`,
@@ -68,7 +77,14 @@ export function modelYAMLExample(model: AdminModel): string {
     "headers: {}",
   ];
 
-  if (model.protocol !== "gemini" && model.endpoint_key && model.upstream_path) {
+  if (model.protocol === "gemini") {
+    const endpoints: string[] = [];
+    for (const key of ["gemini_generate_content", "gemini_stream_generate_content"]) {
+      const path = model.endpoint_templates?.[key];
+      if (path) endpoints.push(`  ${key}: ${yamlQuote(path)}`);
+    }
+    if (endpoints.length) lines.push("endpoints:", ...endpoints);
+  } else if (model.endpoint_key && model.upstream_path) {
     lines.push("endpoints:", `  ${model.endpoint_key}: ${yamlQuote(model.upstream_path)}`);
   }
   lines.push(

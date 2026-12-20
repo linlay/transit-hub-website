@@ -173,7 +173,7 @@ export function Providers({ onConfigure }: { onConfigure: () => void }) {
                       const overridePool = model.override_pool && model.override_valid !== false ? model.override_pool : undefined;
                       return (
                         <tr key={model.public}>
-                          <td>{model.public}</td>
+                          <td>{model.public}{model.protocol === "gemini" && provider.protocol !== "gemini" && <span className="pill muted">Gemini</span>}</td>
                           <td>{model.upstream}</td>
                           <td>{model.pool}</td>
                           <td>{model.override_pool || t("none")}</td>

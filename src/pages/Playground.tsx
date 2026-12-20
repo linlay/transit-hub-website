@@ -238,7 +238,7 @@ export function Playground() {
                 <option value="">{t("Select model")}</option>
                 {selectedProvider?.models.map((model) => (
                   <option key={model.public} value={model.public}>
-                    {model.public}
+                    {model.public}{model.protocol === "gemini" && selectedProvider.protocol !== "gemini" ? " · Gemini" : ""}
                   </option>
                 ))}
               </Select>

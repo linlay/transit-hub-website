@@ -16,6 +16,14 @@ Transit Hub Website 是 Transit Hub 的 React + Vite 管理后台。生产环境
 
 `/models` 是只读模型目录，不会直接修改 Provider YAML。详情页中的接入地址根据运行时 `VITE_API_BASE_URL` 和当前访问域名生成，因此同时兼容根路径、子路径和独立 API 域名部署。
 
+### Gemini 接入与调试
+
+模型详情提供 `POST /v1beta/models/{model}:generateContent` 和 `POST /v1beta/models/{model}:streamGenerateContent?alt=sse` 两条 curl 示例。示例使用公开模型名和客户端 `x-goog-api-key`。YAML 示例保留后端返回的两条上游路径模板。Vite 和生产 Nginx 都转发 `/v1beta/`，外层反向代理需关闭 SSE 响应缓冲。
+
+混合协议渠道按模型实际协议调试。渠道测试与 Playground 使用同源管理 API，无需向浏览器提供上游 Key。测试默认使用流式入口，Playground 支持文本对话，不执行工具或显示思考过程。需要员工 SSO 换票的渠道不能用管理员身份测试。Gemini 定价仅支持免费，缺用量不估算。请求追踪分别标记 Gemini 和 Gemini SSE。
+
+运行 `npm run build` 后执行 `node scripts/gemini.test.mjs`，浏览器从本地加载构建产物，所有 API 由测试拦截。代理回归使用 `node scripts/dev-proxy.test.mjs` 和 `sh scripts/prepare-nginx.test.sh`。
+
 ## 本地开发
 
 安装依赖：
@@ -36,7 +44,7 @@ npm run dev
 http://localhost:5173
 ```
 
-开发态 Vite 默认把当前 API 前缀下的 `/admin`、`/api`、`/v1` 和 `/anthropic/v1/models` 等路径代理到 `http://localhost:8080`。可通过 `VITE_DEV_PROXY_TARGET` 指定后端地址。
+开发态 Vite 默认把当前 API 前缀下的 `/admin`、`/api`、`/v1`、`/v1beta` 和 `/anthropic/v1/models` 等路径代理到 `http://localhost:8080`。可通过 `VITE_DEV_PROXY_TARGET` 指定后端地址。
 
 ## 构建
 

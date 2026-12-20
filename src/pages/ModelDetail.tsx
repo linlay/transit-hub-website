@@ -10,6 +10,7 @@ import { api } from "../lib/api";
 import { modelTypeLabel } from "../lib/enterprise-labels";
 import { useI18n } from "../lib/i18n";
 import {
+  geminiGenerateExample,
   modelAuthHeader,
   modelCurlExample,
   modelGatewayURL,
@@ -44,6 +45,7 @@ export function ModelDetail() {
 
   const data = model.data;
   const curl = modelCurlExample(data);
+  const generateCurl = geminiGenerateExample(data);
   const yaml = modelYAMLExample(data);
   const gatewayURL = modelGatewayURL(data);
   const auth = modelAuthHeader(data.protocol);
@@ -100,7 +102,8 @@ export function ModelDetail() {
               <DetailField label={t("Request URL")} mono>{gatewayURL}</DetailField>
               <DetailField label={t("Authentication")} mono>{auth}</DetailField>
             </dl>
-            <CopyableCodeBlock code={curl} title={t("curl example")} />
+            <CopyableCodeBlock code={curl} title={generateCurl ? "streamGenerateContent (SSE)" : t("curl example")} />
+            {generateCurl && <CopyableCodeBlock code={generateCurl} title="generateContent (JSON)" />}
           </>
         ) : (
           <div className="error-text">{t("This protocol and model type do not map to a supported public endpoint, so no curl example is available.")}</div>

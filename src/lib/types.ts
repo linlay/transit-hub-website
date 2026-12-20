@@ -446,6 +446,7 @@ export type AdminModel = {
   override_valid: boolean;
   effective_pool: string;
   endpoint_key?: string;
+  endpoint_templates?: Record<string, string>;
   gateway_path?: string;
   upstream_path?: string;
   upstream_url?: string;

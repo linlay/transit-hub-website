@@ -5,7 +5,15 @@ import {createHash} from "node:crypto";
 import {once} from "node:events";
 import { createServer, loadConfigFromFile } from "vite";
 
-const supplier = http.createServer((req, res) => res.end(req.url));
+const supplier = http.createServer(async (req, res) => {
+  if (req.url.startsWith("/v1beta/")) {
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    res.end(JSON.stringify({ method: req.method, path: req.url, key: req.headers["x-goog-api-key"], body }));
+    return;
+  }
+  res.end(req.url);
+});
 supplier.on("upgrade", (req, socket) => {
   assert.equal(req.url, "/bailian/api-ws/v1/inference");
   const accept = createHash("sha1")
@@ -49,6 +57,13 @@ try {
     });
     try {
       await vite.listen();
+      for (const path of ["/v1beta/models/team:generateContent", "/v1beta/models/team:streamGenerateContent?alt=sse"]) {
+        const body = '{ "contents": [], "future": 9007199254740993 }';
+        const response = await fetch(`http://127.0.0.1:${vite.httpServer.address().port}${prefix}${path}`, {
+          method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": "mock" }, body,
+        });
+        assert.deepEqual(await response.json(), { method: "POST", path, key: "mock", body });
+      }
       for (const endpoint of [
         "/mcp", "/mcp?session=demo", "/anthropic/v1/models", "/anthropic/v1/models?limit=20", "/anthropic/v1/models/demo",
       ]) {
@@ -76,7 +91,7 @@ try {
     }
     for (const pathname of [
       "/mcp/", "/mcp/extra", "/mcp/extra?session=demo", "/mcp-access",
-      "/api-keys", "/organizations", "/routing", "/anthropic/v1/models-extra",
+      "/api-keys", "/organizations", "/routing", "/anthropic/v1/models-extra", "/v1beta-extra",
     ]) {
       assert.equal(match(prefix + pathname), undefined, `unexpected proxy: ${prefix}${pathname}`);
     }
