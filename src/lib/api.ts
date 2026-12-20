@@ -11,6 +11,11 @@ import type {
   APISession,
   ClientDevice,
   ClientReport,
+  DesktopErrorFilters,
+  DesktopErrorPage,
+  DesktopErrorStatus,
+  DesktopIssue,
+  DesktopErrorEvent,
   JWTGrant,
   ListResponse,
   ModelPrice,
@@ -114,6 +119,33 @@ async function requestStream(path: string, body: unknown, signal?: AbortSignal):
   return response;
 }
 
+const errorsPath = "/admin/desktop-errors";
+
+function errorRequest(signal?: AbortSignal): RequestOptions {
+  if (window.isSecureContext === false) throw new Error("HTTPS required");
+  const deadline = AbortSignal.timeout(10_000);
+  return { signal: signal ? AbortSignal.any([signal, deadline]) : deadline, cache: "no-store", redirect: "error", mode: "same-origin" };
+}
+
+function issuePath(id: string) {
+  if (!/^[a-f0-9]{32}$/.test(id)) throw new Error("Invalid issue ID");
+  return errorsPath + "/" + id;
+}
+
+const validTime = (n: number) => Number.isSafeInteger(n) && n >= 0 && Number.isFinite(new Date(n).getTime());
+
+function validFailure(issue: DesktopIssue | DesktopErrorEvent) {
+  return issue && ["zenmind", "cutej"].includes(issue.brand) &&
+    ["win32", "darwin"].includes(issue.platform) && ["warning", "error", "fatal"].includes(issue.severity) &&
+    [issue.code, issue.action, issue.module, issue.version, issue.errorType].every(value => typeof value === "string" && value);
+}
+
+function validIssue(issue: DesktopIssue) {
+  return validFailure(issue) && /^[a-f0-9]{32}$/.test(issue.id) && validTime(issue.firstSeen) && validTime(issue.lastSeen) &&
+    ["open", "investigating", "resolved", "regressed"].includes(issue.status) &&
+    [issue.devices, issue.events].every(n => Number.isSafeInteger(n) && n >= 0);
+}
+
 export const api = {
   login: (body: { username: string; password: string }) =>
     request<{ user: AdminUser }>("/admin/auth/login", { method: "POST", body: encodeCreditsJSON(body) }),
@@ -179,6 +211,41 @@ export const api = {
     request<TracePage<TraceGroupCall>>(`/admin/request-groups/${groupID}/calls`, { query }),
   clientDevices: (query: { search: string; limit: number; offset: number }) =>
     request<ListResponse<ClientDevice>>("/admin/devices", { query }),
+  async desktopErrors(filters: DesktopErrorFilters, page: number, signal?: AbortSignal) {
+    const result = await request<DesktopErrorPage>(errorsPath, { ...errorRequest(signal), query: { ...filters, page, pageSize: 20 } });
+    const summary = result?.summary;
+    if (!summary || ![summary.issues, summary.events, summary.fatal, summary.devices].every(n => Number.isSafeInteger(n) && n >= 0) ||
+        result.page !== page || result.pageSize !== 20 || result.total !== summary.issues ||
+        !Array.isArray(result.items) || !result.items.every(validIssue) || !Array.isArray(result.trend) ||
+        !result.trend.every(day => /^\d{4}-\d{2}-\d{2}$/.test(day?.day) && Number.isSafeInteger(day.events) && day.events >= 0)) {
+      throw new Error("Invalid error report list");
+    }
+    return result;
+  },
+  async desktopError(id: string, filters: DesktopErrorFilters, signal?: AbortSignal) {
+    const result = await request<{ issue: DesktopIssue; events: DesktopErrorEvent[] }>(issuePath(id), {
+      ...errorRequest(signal), query: filters,
+    });
+    if (!validIssue(result?.issue) || result.issue.id !== id || !Array.isArray(result.events) || result.events.length > 20 ||
+        (filters.eventId && result.events.length !== 1) ||
+        !result.events.every(event => validFailure(event) && event.schemaVersion === 1 && /^[a-f0-9]{32}$/.test(event.eventId) &&
+          (!filters.eventId || event.eventId === filters.eventId) && validTime(event.occurredAt) &&
+          [event.buildId, event.arch, event.process].every(value => typeof value === "string" && value) &&
+          (event.webclientBuildId == null || typeof event.webclientBuildId === "string") &&
+          Array.isArray(event.breadcrumbs) && event.breadcrumbs.length <= 20 && event.breadcrumbs.every(value => typeof value === "string") &&
+          Array.isArray(event.frames) && event.frames.length <= 20 && event.frames.every(frame => typeof frame?.file === "string" &&
+            Number.isSafeInteger(frame.line) && frame.line > 0 && Number.isSafeInteger(frame.column) && frame.column > 0))) {
+      throw new Error("Invalid error details");
+    }
+    return result;
+  },
+  async updateDesktopError(id: string, status: Exclude<DesktopErrorStatus, "regressed">, signal?: AbortSignal) {
+    const result = await request<{ status: string }>(issuePath(id), {
+      ...errorRequest(signal), method: "PUT", body: JSON.stringify({ status }),
+    });
+    if (result?.status !== status) throw new Error("Unexpected issue status");
+    return result;
+  },
   clientReports: (query: { type: ClientReport["type"]; search: string; limit: number; offset: number }) =>
     request<ListResponse<ClientReport>>("/admin/reports", { query }),
   sessions: (query?: Record<string, string | number | boolean | undefined>) =>

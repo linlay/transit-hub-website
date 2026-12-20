@@ -79,6 +79,11 @@ try{
    await route.continue();
   });
   const trafficOptionsReady=new Promise(resolve=>{releaseTrafficOptions=resolve;});
+  const issue={id:'a'.repeat(32),brand:'zenmind',module:'shell',action:'render',code:'RENDER_FAILED',errorType:'TypeError',
+    severity:'error',status:'regressed',version:'0.5.89',platform:'darwin',firstSeen:1794791000000,lastSeen:1794791000000,devices:1,events:1};
+  const desktopEvent={...issue,schemaVersion:1,eventId:'b'.repeat(32),process:'renderer',arch:'arm64',occurredAt:issue.lastSeen,
+    buildId:'test-build',frames:[{file:'ui.js',line:1,column:80,sourceFile:'src/Main.tsx',sourceLine:73,sourceColumn:9}],breadcrumbs:['navigate','render']};
+  let desktopDenied=false;
   let employeeKey={...personal,id:'key_employee_demo',employee_identity:{subject:employee.subject},last_used_at:'2026-11-15T03:00:00Z'};
   await context.route('**/admin/**',async route=>{
    const request=route.request(),url=new URL(request.url()),p=url.pathname;
@@ -91,6 +96,21 @@ try{
       models:[...successfulTraffic.models,{model:'',requests:1,total_tokens:0}]};
     data={total_requests:30,total_tokens:20000,total_microcredits:'2500000',active_devices:4,error_requests:1,api_keys:{total:5,active:4,disabled:1,deleted:0},
       recent_traffic:[dashboardTraffic],successful_traffic:[successfulTraffic],risk_keys:[]};
+   }
+   else if(p.startsWith('/admin/desktop-errors')){
+    assert.notEqual(role,'user');
+    if(desktopDenied)return route.fulfill({status:403,json:{error:'denied'}});
+    if(request.method()==='PUT'){
+     assert.equal(p,'/admin/desktop-errors/'+issue.id);
+     issue.status=request.postDataJSON().status;
+     return route.fulfill({json:{status:issue.status}});
+    }else if(p==='/admin/desktop-errors'){
+     const status=url.searchParams.get('status'),page=Number(url.searchParams.get('page'));
+     const total=status&&status!==issue.status?0:url.searchParams.has('version')?21:1;
+     const items=total===21?Array.from({length:total},(_,i)=>({...issue,id:String(i).padStart(32,'0')})):total?[issue]:[];
+     data={items:items.slice((page-1)*20,page*20),page,pageSize:20,total,summary:{issues:total,events:total,devices:total,fatal:0},
+      trend:total?[{day:'2026-11-16',events:total}]:[]};
+    }else data={issue,events:[desktopEvent]};
    }
    else if(p==='/admin/devices'){
     const devices=[{api_key_id:'key_demo',name:'演示员工',subject:'staff-01',device_id:'290d48b0-28dd-4835-b6ac-6f9613d44664',client_type:'desktop',client_version:'0.5.87',os:'darwin',arch:'arm64',first_reported_at:'2026-11-11T00:00:00Z',last_reported_at:'2026-11-15T05:00:00Z',version_changed_at:'2026-11-13T04:00:00Z'}];
@@ -178,7 +198,7 @@ try{
    await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(data)});
   });
   const page=await context.newPage();latestPage=page;page.on('pageerror',e=>{errors.push(e.message);console.error(e.stack)});
-  const pages=role==='user'?['/organizations','/organizations/vo_demo','/managed-people','/ledger','/audit-logs','/mcp-access','/budget-alerts']:[ '/', '/employee-keys', '/grant-keys', '/grant-keys?tab=jwt-grants', '/traffic', '/sessions', '/devices', '/usage-audit', '/playground', '/organizations','/organizations/vo_demo','/directory','/ledger','/pricing','/audit-logs','/mcp-access','/models','/models/openai/demo-model',modelRoute,'/models/anthropic/demo-model/routing','/providers','/provider-configuration','/request-trace','/unauthorized-requests','/upstream-pricing','/routing','/budget-alerts',...(role==='super_admin'?['/users']:[])];
+  const pages=role==='user'?['/organizations','/organizations/vo_demo','/managed-people','/ledger','/audit-logs','/mcp-access','/budget-alerts']:[ '/', '/employee-keys', '/grant-keys', '/grant-keys?tab=jwt-grants', '/traffic', '/sessions', '/devices', '/desktop-errors', '/usage-audit', '/playground', '/organizations','/organizations/vo_demo','/directory','/ledger','/pricing','/audit-logs','/mcp-access','/models','/models/openai/demo-model',modelRoute,'/models/anthropic/demo-model/routing','/providers','/provider-configuration','/request-trace','/unauthorized-requests','/upstream-pricing','/routing','/budget-alerts',...(role==='super_admin'?['/users']:[])];
   for(const route of pages){
    console.log(`Checking ${locale} ${role} ${route}`);
    if(route==='/'){
@@ -201,6 +221,40 @@ try{
    assert.ok(await page.evaluate(()=>document.scrollingElement.scrollHeight<=innerHeight+1),`${role}${route} document must not scroll`);
    assert.equal(await page.locator('nav a').first().getAttribute('href'),role==='user'?'/organizations':'/');
    assert.equal(await page.locator('.nav-group').count(),role==='user'?4:5);
+   if(route==='/desktop-errors'){
+    await page.getByRole('table').getByText(msg('Regressed'),{exact:true}).waitFor();
+    const version=page.getByRole('searchbox',{name:msg('Version')});
+    await version.fill(issue.version);
+    await page.getByRole('button',{name:msg('Next page'),exact:true}).click();
+    await page.getByText(msg('Page {page}',{page:2})).waitFor();
+    await version.clear();
+    await page.getByLabel(msg('All statuses'),{exact:true}).selectOption('regressed');
+    const input=page.getByRole('searchbox',{name:msg('Event ID')});
+    await input.fill('invalid');
+    await page.getByRole('alert').waitFor();
+    await input.fill(desktopEvent.eventId);
+    await page.getByRole('button',{name:msg('View details'),exact:true}).click();
+    const dialog=page.getByRole('dialog');
+    await dialog.getByText('src/Main.tsx:73:9').waitFor();
+    await dialog.getByText('navigate → render').waitFor();
+    if(role==='super_admin')await page.screenshot({path:path.join(output,locale+'-desktop-error.png')});
+    const request=reads.find(row=>row.p==='/admin/desktop-errors/'+issue.id);
+    assert.deepEqual(request.query,{status:'regressed',eventId:desktopEvent.eventId});
+    const history=page.waitForRequest(r=>r.url()===address+'/admin/desktop-errors/'+issue.id);
+    await dialog.getByRole('checkbox',{name:msg('Ignore filters for this issue')}).check();
+    await history;
+    await dialog.getByText('ui.js:1:80').waitFor();
+    await dialog.getByRole('button',{name:msg('Resolved'),exact:true}).click();
+    await dialog.waitFor({state:'detached'});
+    await page.getByText(msg('No errors match these filters.')).waitFor();
+    await page.getByRole('button',{name:msg('Reset'),exact:true}).click();
+    await page.getByRole('table').getByText(msg('Resolved'),{exact:true}).waitFor();
+    desktopDenied=true;
+    await page.getByRole('button',{name:msg('View details'),exact:true}).click();
+    await page.getByRole('alert').waitFor();
+    assert.equal(await page.getByText('RENDER_FAILED').count(),0);
+    desktopDenied=false;
+   }
    if(route==='/devices'){
     await page.getByText('Desktop 0.5.87',{exact:true}).waitFor();
     await page.getByText('macOS · arm64',{exact:true}).waitFor();
@@ -750,11 +804,19 @@ await page.getByRole('link',{name:msg('Routing'),exact:true}).click();await page
   if(role==='super_admin')await checkCompactUI(page,address,output,locale,msg);
   await page.setViewportSize({width:390,height:844});await page.goto(address+'/organizations/vo_demo');await page.locator('main section.page').waitFor();assert.equal(await page.locator('body').evaluate(e=>e.scrollWidth>innerWidth+2),false,`${role} mobile overflows`);await page.getByRole('button',{name:msg('Open navigation'),exact:true}).click();await page.getByRole('navigation',{name:msg('Main navigation'),exact:true}).waitFor({state:'visible'});assert.equal(await page.locator('body').evaluate(e=>e.scrollWidth>innerWidth+2),false,`${locale}${role} mobile menu overflows`);assert.ok(await page.evaluate(()=>document.scrollingElement.scrollHeight<=innerHeight+1),'mobile document must not scroll');await page.screenshot({path:path.join(output,`${locale}-${role}-mobile.png`),fullPage:true});
   if(role==='user'){
-   for(const target of ['/devices','/models',modelRoute,'/providers','/provider-configuration','/request-trace','/unauthorized-requests']){await page.goto(address+target);await page.waitForURL('**/organizations');}
+   for(const target of ['/devices','/desktop-errors','/models',modelRoute,'/providers','/provider-configuration','/request-trace','/unauthorized-requests']){await page.goto(address+target);await page.waitForURL('**/organizations');}
   }else{
-   for(const target of ['/devices','/models',modelRoute,'/providers','/providers?tab=configuration&channel=demo','/directory','/organizations','/pricing','/upstream-pricing','/ledger','/audit-logs','/mcp-access','/request-trace','/unauthorized-requests',...(role==='super_admin'?['/users']:[])]){
+   for(const target of ['/devices','/desktop-errors','/models',modelRoute,'/providers','/providers?tab=configuration&channel=demo','/directory','/organizations','/pricing','/upstream-pricing','/ledger','/audit-logs','/mcp-access','/request-trace','/unauthorized-requests',...(role==='super_admin'?['/users']:[])]){
     await page.goto(address+target);await page.locator('main section.page').first().waitFor();
     if(target===modelRoute)await page.getByRole('heading',{name:msg('Candidate channels')}).waitFor();
+    if(target==='/desktop-errors'){
+     await page.getByText('RENDER_FAILED').waitFor();
+     const details=page.getByRole('button',{name:msg('View details'),exact:true});
+     assert.ok(await details.evaluate(button=>button.getBoundingClientRect().right<=innerWidth));
+     await details.click();
+     await page.getByText('src/Main.tsx:73:9').waitFor();
+     await page.getByRole('dialog').getByRole('button',{name:msg('Close'),exact:true}).last().click();
+    }
     if(target==='/ledger')await page.getByRole('button',{name:msg('View details'),exact:true}).first().waitFor();
     if(target==='/providers')await page.getByRole('heading',{name:'demo',exact:true}).waitFor();
     if(target==='/unauthorized-requests'){

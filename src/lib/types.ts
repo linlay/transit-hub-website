@@ -548,3 +548,54 @@ export type UsageCalibration = {
   estimated_output_tokens: number;
   output_ratio: number | null;
 };
+
+export type DesktopErrorStatus = "open" | "investigating" | "resolved" | "regressed";
+export type DesktopErrorFilters = Partial<Record<"brand" | "module" | "version" | "platform" | "severity" | "status" | "eventId", string>>;
+
+type DesktopFailure = {
+  brand: "zenmind" | "cutej";
+  module: string;
+  action: string;
+  code: string;
+  errorType: string;
+  severity: "warning" | "error" | "fatal";
+  version: string;
+  platform: "darwin" | "win32";
+};
+
+export type DesktopIssue = DesktopFailure & {
+  id: string;
+  status: DesktopErrorStatus;
+  firstSeen: number;
+  lastSeen: number;
+  events: number;
+  devices: number;
+};
+
+export type DesktopErrorPage = {
+  items: DesktopIssue[];
+  total: number;
+  page: number;
+  pageSize: number;
+  summary: { events: number; devices: number; issues: number; fatal: number };
+  trend: { day: string; events: number }[];
+};
+
+export type DesktopErrorEvent = DesktopFailure & {
+  schemaVersion: 1;
+  eventId: string;
+  occurredAt: number;
+  process: string;
+  arch: string;
+  buildId: string;
+  webclientBuildId?: string;
+  breadcrumbs: string[];
+  frames: {
+    file: string;
+    line: number;
+    column: number;
+    sourceFile?: string;
+    sourceLine?: number;
+    sourceColumn?: number;
+  }[];
+};

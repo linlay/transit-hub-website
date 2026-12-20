@@ -12,6 +12,19 @@ NGINX_CONF="$TMP_DIR/nginx/default.conf"
 check_model_api_locations() {
   prefix="$1"
   upstream="$2"
+  sed -n "\|location ${prefix}/admin/desktop-errors {|,\|^    }|p" "$NGINX_CONF" > "$TMP_DIR/error-admin"
+  grep -F "proxy_pass $upstream/admin/desktop-errors;" "$TMP_DIR/error-admin" >/dev/null
+  grep -F 'proxy_set_header Host $http_host;' "$TMP_DIR/error-admin" >/dev/null
+  grep -F 'access_log off;' "$TMP_DIR/error-admin" >/dev/null
+  grep -F 'proxy_cache off;' "$TMP_DIR/error-admin" >/dev/null
+  sed -n "\|location = ${prefix}/api/report/errors {|,\|^    }|p" "$NGINX_CONF" > "$TMP_DIR/error-location"
+  grep -F "proxy_pass $upstream/api/report/errors;" "$TMP_DIR/error-location" >/dev/null
+  grep -F 'access_log off;' "$TMP_DIR/error-location" >/dev/null
+  grep -F 'proxy_cache off;' "$TMP_DIR/error-location" >/dev/null
+  grep -F 'proxy_pass_request_headers off;' "$TMP_DIR/error-location" >/dev/null
+  grep -F 'if ($identity != "") { return 400; }' "$TMP_DIR/error-location" >/dev/null
+  grep -F 'proxy_set_header X-Real-IP $remote_addr;' "$TMP_DIR/error-location" >/dev/null
+  grep -F 'proxy_set_header X-Forwarded-For $remote_addr;' "$TMP_DIR/error-location" >/dev/null
   for path in v1 v1beta v2 anthropic/v1/models; do
     sed -n "\|location ${prefix}/${path}/ {|,\|^    }|p" "$NGINX_CONF" > "$TMP_DIR/model-api-location"
     grep -F "proxy_pass $upstream/$path/;" "$TMP_DIR/model-api-location" >/dev/null

@@ -236,3 +236,11 @@ npm run test:enterprise-ui
 ## 百炼实时听写代理
 
 Vite 开发代理和生产 Nginx 会转发 `/bailian/api-ws/v1/inference` 的 WebSocket Upgrade。支持站点根路径、API 子路径及外层 Ingress 重写。生产外层代理需保留 Upgrade 与 Connection，且其 WebSocket 超时要覆盖单轮听写。管理后台 Pricing 可维护 `dashscope_asr` 的按秒价格与显式免费，日志显示供应商实报秒数。
+
+## 桌面异常监控
+
+超级管理员和平台管理员在「审计与集成 → 异常监控」按事件编号、品牌、模块、版本、系统、严重程度和状态查看匿名故障。详情沿用列表筛选条件，最多显示最近 20 条匹配事件。原始源码位置仅在服务端有匹配的私有映射时显示。受影响安装数按随机安装标识统计，无法据此查询员工身份。
+
+页面路由为 `/desktop-errors`，查询和状态修改使用同源 `/admin/desktop-errors` 管理接口。员工报告仍在「用量与账务 → 客户端报告」查看。匿名写入路径 `/api/report/errors` 拒绝带身份信息的请求，只转发 JSON 类型、编码及代理设置的地址等必要请求头。
+
+生产入口使用 HTTPS。Nginx 对上述两组接口关闭访问日志和缓存。外层网关也应禁用这两组接口的访问日志、请求体采样和缓存，保留原始 Host 与端口。服务端 `DESKTOP_ERRORS_TRUSTED_PROXIES` 仅填写可信的直连代理地址或网段。

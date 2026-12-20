@@ -23,6 +23,7 @@ const Models = React.lazy(() => import("./pages/Models").then(module => ({ defau
 const Pricing = React.lazy(() => import("./pages/Pricing").then(module => ({ default: module.Pricing })));
 const Playground = React.lazy(() => import("./pages/Playground").then(module => ({ default: module.Playground })));
 const Channels = React.lazy(() => import("./pages/Channels").then(module => ({ default: module.Channels })));
+const DesktopErrors = React.lazy(() => import("./pages/DesktopErrors").then(module => ({ default: module.DesktopErrors })));
 const ClientDevices = React.lazy(() => import("./pages/ClientDevices").then(module => ({ default: module.ClientDevices })));
 const Sessions = React.lazy(() => import("./pages/Sessions").then(module => ({ default: module.Sessions })));
 const Traffic = React.lazy(() => import("./pages/Traffic").then(module => ({ default: module.Traffic })));
@@ -93,6 +94,7 @@ function App() {
                     <Route path="/api-keys/:id" element={<LegacyGrantKeysRedirect />} />
                     <Route path="/jwt-grants" element={<LegacyGrantKeysRedirect />} />
                     <Route path="/sessions" element={<Sessions />} />
+                    <Route path="/desktop-errors" element={<DesktopErrors />} />
                     <Route path="/devices" element={<ClientDevices />} />
                     <Route path="/traffic" element={<Traffic />} />
                     <Route path="/usage-audit" element={<UsageAudit />} />

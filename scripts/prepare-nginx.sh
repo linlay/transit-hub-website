@@ -104,6 +104,18 @@ EOF
 write_admin_locations() {
   prefix="$1"
   cat <<EOF
+    location ${prefix}/admin/desktop-errors {
+        access_log off;
+        proxy_cache off;
+        proxy_http_version 1.1;
+        # Preserve the port for same-origin checks on PUT.
+        proxy_set_header Host \$http_host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$remote_addr;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_pass ${TRANSIT_HUB_UPSTREAM}/admin/desktop-errors;
+    }
+
     location ${prefix}/admin/ {
         proxy_pass ${TRANSIT_HUB_UPSTREAM}/admin/;
 EOF
@@ -125,6 +137,25 @@ EOF
 write_api_locations() {
   prefix="$1"
   cat <<EOF
+    location = ${prefix}/api/report/errors {
+        access_log off;
+        proxy_cache off;
+        client_max_body_size 32k;
+        client_body_buffer_size 32k;
+        # Reject identified reports before dropping all original headers.
+        set \$identity "\$http_authorization\$http_proxy_authorization\$http_cookie\$http_x_api_key\$http_x_admin_token\$http_x_goog_api_key\$http_x_device_id\$http_referer";
+        if (\$identity != "") { return 400; }
+        proxy_http_version 1.1;
+        proxy_pass_request_headers off;
+        proxy_set_header Content-Type \$http_content_type;
+        proxy_set_header Content-Encoding \$http_content_encoding;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$remote_addr;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_pass ${TRANSIT_HUB_UPSTREAM}/api/report/errors;
+    }
+
     location ${prefix}/api/ {
         proxy_pass ${TRANSIT_HUB_UPSTREAM}/api/;
 EOF

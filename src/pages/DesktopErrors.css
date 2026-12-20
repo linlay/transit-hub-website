@@ -1,0 +1,21 @@
+.desktop-errors .error-filters, .error-status-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.error-filters :is(input, select) { flex: 1 1 110px; min-width: 0; }
+.error-filters input:last-of-type { flex-basis: 220px; }
+.desktop-errors .metrics-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.desktop-errors .error-trend h3 { margin: 0 0 8px; font-size: 14px; }
+.error-trend .recharts-cartesian-axis-tick-value { font-size: 12px; fill: var(--color-text-muted); }
+.error-event { border-top: 1px solid var(--color-border); padding-top: 12px; overflow-wrap: anywhere; }
+.error-event summary { cursor: pointer; font-weight: 600; }
+.error-event h4 { margin: 16px 0 6px; }
+.error-event ol { padding-left: 22px; }
+.error-event li { margin: 8px 0; }
+.error-event li code { display: block; white-space: normal; }
+.dialog:has(.error-event) { width: min(780px, calc(100vw - 24px)); }
+@media (max-width: 760px) {
+  .desktop-errors .metrics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

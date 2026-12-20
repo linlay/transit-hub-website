@@ -1,4 +1,4 @@
-import { Activity, BadgeDollarSign, Boxes, Cable, Gauge, KeyRound, Monitor, ServerCog, ShieldAlert, ShieldCheck, Users, type LucideIcon } from "lucide-react";
+import { Activity, Bug, BadgeDollarSign, Boxes, Cable, Gauge, KeyRound, Monitor, ServerCog, ShieldAlert, ShieldCheck, Users, type LucideIcon } from "lucide-react";
 
 export type AdminRole = "super_admin" | "platform_admin" | "user";
 type NavigationItem = { to: string; label: string; shortLabel?: string; icon: LucideIcon; roles?: AdminRole[] };
@@ -33,6 +33,7 @@ const groups: NavigationGroup[] = [
     { to: "/usage-audit", label: "Usage audit", icon: ShieldCheck, roles: administrators },
   ] },
   { label: "Audit & integrations", items: [
+    { to: "/desktop-errors", label: "Desktop errors", icon: Bug, roles: administrators },
     { to: "/request-trace", label: "Request traces", icon: Activity, roles: administrators },
     { to: "/audit-logs", label: "Audit logs", icon: ShieldCheck },
     { to: "/unauthorized-requests", label: "Unauthorized requests", shortLabel: "Auth denials", icon: ShieldAlert, roles: administrators },
