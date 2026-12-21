@@ -13,16 +13,8 @@ import { useListScroll } from "../lib/useListScroll";
 
 const pageSize = 100;
 const categories = [
-  ["device", "Device info"], ["error", "Runtime errors"],
-  ["behavior", "Unusual behavior"], ["feedback", "User feedback"],
+  ["device", "Device info"], ["feedback", "User feedback"],
 ] as const;
-const reportLabels: Record<string, string> = {
-  service_start_failed: "Service failed to start",
-  service_restart_loop: "Three restarts in five minutes",
-  renderer_crash: "Renderer crashed",
-  update_failed: "Update failed",
-  network_timeout: "Network timeout",
-};
 
 export function ClientDevices() {
   const { params } = useListFilters();
@@ -44,8 +36,7 @@ function ReportList({ type }: { type: "device" | ClientReport["type"] }) {
   useListScroll(Boolean(reports.data));
   usePageActions(<RefreshButton isRefreshing={reports.isFetching} onClick={() => reports.refetch()} />, [reports.isFetching, reports.refetch]);
   const items = reports.data?.items ?? [];
-  const feedback = type === "feedback";
-  const searchLabel = t(type === "device" ? "Search user, device ID or version" : feedback ? "Search user" : "Search user or version");
+  const searchLabel = t(type === "device" ? "Search user, device ID or version" : "Search user");
 
   return (
     <section className="page list-page enterprise-page">
@@ -77,8 +68,7 @@ function ReportList({ type }: { type: "device" | ClientReport["type"] }) {
                 <th>{t("Version changed")}</th>
               </tr> : <tr>
                 <th>{t("User")}</th>
-                {!feedback && <><th>{t("Client version")}</th><th>{t("Module")}</th></>}
-                <th>{t(feedback ? "User feedback" : "Details")}</th>
+                <th>{t("User feedback")}</th>
                 <th>{t("Received at")}</th>
               </tr>}
             </thead>
@@ -86,8 +76,7 @@ function ReportList({ type }: { type: "device" | ClientReport["type"] }) {
               {items.map(item => "reported_at" in item ? (
                 <tr key={item.id}>
                   <td>{item.name || item.subject}{item.name && item.name !== item.subject && <small>{item.subject}</small>}</td>
-                  {!feedback && <><td>{item.client_version}</td><td>{item.module}</td></>}
-                  <td className="report-content">{feedback ? item.message : item.code ? t(reportLabels[item.code] ?? item.code) : "—"}</td>
+                  <td className="report-content">{item.message}</td>
                   <td>{dateTime(item.reported_at)}</td>
                 </tr>
               ) : (
@@ -102,7 +91,7 @@ function ReportList({ type }: { type: "device" | ClientReport["type"] }) {
                 </tr>
               ))}
               {!items.length && (
-                <tr><td colSpan={type === "device" ? 7 : feedback ? 3 : 5} className="muted-cell">
+                <tr><td colSpan={type === "device" ? 7 : 3} className="muted-cell">
                   {reports.isPending ? t("Loading...") : reports.isError ? t("Unable to load data.") : t(type === "device" ? "No devices match the current filters." : "No reports match the current filters.")}
                 </td></tr>
               )}

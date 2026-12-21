@@ -98,10 +98,8 @@ try{
     data={items,total:items.length};
    }
    else if(p==='/admin/reports'){
-    const type=url.searchParams.get('type');
-    const event=type==='feedback'?{message:'Please support <offline> mode.'}:
-      {client_version:'0.5.87',module:'agent-platform',code:type==='error'?'service_start_failed':'service_restart_loop'};
-    data={items:[{id:1,name:'Demo',subject:'staff-01',reported_at:'2026-11-15T05:00:00Z',type,...event}],total:1};
+    assert.deepEqual(url.searchParams.getAll('type'),['feedback']);
+    data={items:[{id:1,name:'Demo',subject:'staff-01',reported_at:'2026-11-15T05:00:00Z',type:'feedback',message:'Please support <offline> mode.'}],total:1};
    }
    else if(p==='/admin/traffic')data={items:[trafficBucket]};
    else if(p==='/admin/traffic/analytics')data={items:[trafficBucket],summary:trafficBucket,models:[],keys:[]};
@@ -208,7 +206,7 @@ try{
     await page.getByText(msg('No devices match the current filters.'),{exact:true}).waitFor();
     await page.getByRole('searchbox',{name:msg('Search user, device ID or version')}).clear();
     await page.getByText('Desktop 0.5.87',{exact:true}).waitFor();
-    for (const [tab,content] of [['Runtime errors',msg('Service failed to start')],['Unusual behavior',msg('Three restarts in five minutes')],['User feedback','Please support <offline> mode.'],['Device info','Desktop 0.5.87']]) {
+    for (const [tab,content] of [['User feedback','Please support <offline> mode.'],['Device info','Desktop 0.5.87']]) {
      await page.getByRole('button',{name:msg(tab),exact:true}).click();
      await page.getByText(content,{exact:true}).waitFor();
     }

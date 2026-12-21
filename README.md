@@ -9,7 +9,7 @@ Transit Hub Website 是 Transit Hub 的 React + Vite 管理后台。生产环境
 - 「JWT 认证」在 `/employee-keys` 展示认证用户、模型权限、累计用量、限流及日志。验签开关和身份属性由服务端 `jwt-auth/config.yml` 控制。首次认证访问自动创建身份记录，不领取 API Key。
 - 授权型密钥：在 `/grant-keys` 统一管理 API 密钥和 JWT 授权，顶部默认显示 API 密钥，可切换至 JWT 授权（`?tab=jwt-grants`）；管理模型白名单、配额和签发授权。旧 `/api-keys`、`/jwt-grants` 和 API 密钥详情链接会保留查询参数并跳转到统一入口。
 - Sessions / Traffic：查看客户端连接、用量与请求日志。
-- 客户端报告（`/devices`）供超级管理员和平台管理员按用户查询设备信息、运行错误、异常行为和用户意见。设备档案使用 `GET /admin/devices`，其余三类使用 `GET /admin/reports?type=error|behavior|feedback`。最近登记时间不表示设备在线。
+- 客户端报告（`/devices`）供超级管理员和平台管理员按用户查询设备信息和用户意见。设备档案使用 `GET /admin/devices`，用户意见使用 `GET /admin/reports?type=feedback`。最近登记时间不表示设备在线。
 - Usage audit：按模型查看 usage 来源分布、成功响应缺少或无法解码 usage 的异常汇总，以及估算值与上游用量的校准比值。
 - Pricing / Providers：维护模型价格，查看 Provider、Pool、账号和连通状态。
 - Playground / Users：调试模型路由和维护后台用户。
