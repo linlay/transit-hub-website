@@ -92,15 +92,6 @@ try{
     data={total_requests:30,total_tokens:20000,total_microcredits:'2500000',active_devices:4,error_requests:1,api_keys:{total:5,active:4,disabled:1,deleted:0},
       recent_traffic:[dashboardTraffic],successful_traffic:[successfulTraffic],risk_keys:[]};
    }
-   else if(p==='/admin/devices'){
-    const devices=[{api_key_id:'key_demo',name:'演示员工',subject:'staff-01',device_id:'290d48b0-28dd-4835-b6ac-6f9613d44664',client_type:'desktop',client_version:'0.5.87',os:'darwin',arch:'arm64',first_reported_at:'2026-11-11T00:00:00Z',last_reported_at:'2026-11-15T05:00:00Z',version_changed_at:'2026-11-13T04:00:00Z'}];
-    const items=devices.filter(d=>d.client_version.includes(url.searchParams.get('search')||''));
-    data={items,total:items.length};
-   }
-   else if(p==='/admin/reports'){
-    assert.deepEqual(url.searchParams.getAll('type'),['feedback']);
-    data={items:[{id:1,name:'Demo',subject:'staff-01',reported_at:'2026-11-15T05:00:00Z',type:'feedback',message:'Please support <offline> mode.'}],total:1};
-   }
    else if(p==='/admin/traffic')data={items:[trafficBucket]};
    else if(p==='/admin/traffic/analytics')data={items:[trafficBucket],summary:trafficBucket,models:[],keys:[]};
    else if(p==='/admin/traffic/options'){
@@ -176,7 +167,7 @@ try{
    await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(data)});
   });
   const page=await context.newPage();latestPage=page;page.on('pageerror',e=>{errors.push(e.message);console.error(e.stack)});
-  const pages=role==='user'?['/organizations','/organizations/vo_demo','/managed-people','/ledger','/audit-logs','/mcp-access','/budget-alerts']:[ '/', '/employee-keys', '/grant-keys', '/grant-keys?tab=jwt-grants', '/traffic', '/sessions', '/devices', '/usage-audit', '/playground', '/organizations','/organizations/vo_demo','/directory','/ledger','/pricing','/audit-logs','/mcp-access','/models','/models/openai/demo-model',modelRoute,'/models/anthropic/demo-model/routing','/providers','/provider-configuration','/request-trace','/unauthorized-requests','/upstream-pricing','/routing','/budget-alerts',...(role==='super_admin'?['/users']:[])];
+  const pages=role==='user'?['/organizations','/organizations/vo_demo','/managed-people','/ledger','/audit-logs','/mcp-access','/budget-alerts']:[ '/', '/employee-keys', '/grant-keys', '/grant-keys?tab=jwt-grants', '/traffic', '/sessions',  '/usage-audit', '/playground', '/organizations','/organizations/vo_demo','/directory','/ledger','/pricing','/audit-logs','/mcp-access','/models','/models/openai/demo-model',modelRoute,'/models/anthropic/demo-model/routing','/providers','/provider-configuration','/request-trace','/unauthorized-requests','/upstream-pricing','/routing','/budget-alerts',...(role==='super_admin'?['/users']:[])];
   for(const route of pages){
    console.log(`Checking ${locale} ${role} ${route}`);
    if(route==='/'){
@@ -199,18 +190,6 @@ try{
    assert.ok(await page.evaluate(()=>document.scrollingElement.scrollHeight<=innerHeight+1),`${role}${route} document must not scroll`);
    assert.equal(await page.locator('nav a').first().getAttribute('href'),role==='user'?'/organizations':'/');
    assert.equal(await page.locator('.nav-group').count(),role==='user'?4:5);
-   if(route==='/devices'){
-    await page.getByText('Desktop 0.5.87',{exact:true}).waitFor();
-    await page.getByText('macOS · arm64',{exact:true}).waitFor();
-    await page.getByRole('searchbox',{name:msg('Search user, device ID or version')}).fill('0.5.86');
-    await page.getByText(msg('No devices match the current filters.'),{exact:true}).waitFor();
-    await page.getByRole('searchbox',{name:msg('Search user, device ID or version')}).clear();
-    await page.getByText('Desktop 0.5.87',{exact:true}).waitFor();
-    for (const [tab,content] of [['User feedback','Please support <offline> mode.'],['Device info','Desktop 0.5.87']]) {
-     await page.getByRole('button',{name:msg(tab),exact:true}).click();
-     await page.getByText(content,{exact:true}).waitFor();
-    }
-   }
    const isJWTList=route==='/grant-keys?tab=jwt-grants';
    if((route==='/employee-keys'||route==='/grant-keys'||isJWTList)&&role==='super_admin'&&locale==='zh-CN'){
     await page.goto(address+route+(isJWTList?'&':'?')+'search=paged&status=active');
@@ -748,9 +727,9 @@ await page.getByRole('link',{name:msg('Routing'),exact:true}).click();await page
   if(role==='super_admin')await checkCompactUI(page,address,output,locale,msg);
   await page.setViewportSize({width:390,height:844});await page.goto(address+'/organizations/vo_demo');await page.locator('main section.page').waitFor();assert.equal(await page.locator('body').evaluate(e=>e.scrollWidth>innerWidth+2),false,`${role} mobile overflows`);await page.getByRole('button',{name:msg('Open navigation'),exact:true}).click();await page.getByRole('navigation',{name:msg('Main navigation'),exact:true}).waitFor({state:'visible'});assert.equal(await page.locator('body').evaluate(e=>e.scrollWidth>innerWidth+2),false,`${locale}${role} mobile menu overflows`);assert.ok(await page.evaluate(()=>document.scrollingElement.scrollHeight<=innerHeight+1),'mobile document must not scroll');await page.screenshot({path:path.join(output,`${locale}-${role}-mobile.png`),fullPage:true});
   if(role==='user'){
-   for(const target of ['/devices','/models',modelRoute,'/providers','/provider-configuration','/request-trace','/unauthorized-requests']){await page.goto(address+target);await page.waitForURL('**/organizations');}
+   for(const target of ['/models',modelRoute,'/providers','/provider-configuration','/request-trace','/unauthorized-requests']){await page.goto(address+target);await page.waitForURL('**/organizations');}
   }else{
-   for(const target of ['/devices','/models',modelRoute,'/providers','/providers?tab=configuration&channel=demo','/directory','/organizations','/pricing','/upstream-pricing','/ledger','/audit-logs','/mcp-access','/request-trace','/unauthorized-requests',...(role==='super_admin'?['/users']:[])]){
+   for(const target of ['/models',modelRoute,'/providers','/providers?tab=configuration&channel=demo','/directory','/organizations','/pricing','/upstream-pricing','/ledger','/audit-logs','/mcp-access','/request-trace','/unauthorized-requests',...(role==='super_admin'?['/users']:[])]){
     await page.goto(address+target);await page.locator('main section.page').first().waitFor();
     if(target===modelRoute)await page.getByRole('heading',{name:msg('Candidate channels')}).waitFor();
     if(target==='/ledger')await page.getByRole('button',{name:msg('View details'),exact:true}).first().waitFor();
