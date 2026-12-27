@@ -28,13 +28,14 @@ supplier.listen(0, "127.0.0.1");
 await once(supplier, "listening");
 const target = `http://127.0.0.1:${supplier.address().port}`;
 
-const names = ["VITE_BASE_URL", "VITE_API_BASE_URL", "VITE_DEV_PROXY_TARGET"];
+const names = ["VITE_BASE_URL", "VITE_API_BASE_URL", "VITE_DEV_PROXY_TARGET","VITE_WEB_TOOLS_PROXY_TARGET"];
 const original = Object.fromEntries(names.map(name => [name, process.env[name]]));
 try {
   for (const prefix of ["", "/transit-hub"]) {
     process.env.VITE_BASE_URL = prefix || "/";
     process.env.VITE_API_BASE_URL = prefix;
     process.env.VITE_DEV_PROXY_TARGET = target;
+    process.env.VITE_WEB_TOOLS_PROXY_TARGET = "http://127.0.0.1:8181";
     const loaded = await loadConfigFromFile({ command: "serve", mode: "development" }, path.resolve("vite.config.ts"));
     const proxy = loaded.config.server.proxy;
     const match = pathname => Object.entries(proxy).find(([key]) => key.startsWith("^") ? new RegExp(key).test(pathname) : pathname.startsWith(key));
@@ -47,6 +48,12 @@ try {
       assert.equal(matched[1].target, target);
       assert.equal(matched[1].rewrite(prefix + endpoint), endpoint);
     }
+    for (const endpoint of ["/v1/tools/web-search", "/v1/tools/web-fetch", "/admin/web-tools/traces?request_id=thr_1"]) {
+      assert.equal(match(prefix + endpoint)[1].target, process.env.VITE_WEB_TOOLS_PROXY_TARGET);
+      assert.equal(match(prefix + endpoint)[1].rewrite(prefix + endpoint), endpoint);
+    }
+    assert.equal(match(prefix + "/v1/tools/web-search-extra")[1].target, target);
+    assert.equal(match(prefix + "/web-tools"), undefined);
     const asr = prefix + "/bailian/api-ws/v1/inference";
     assert.equal(match(asr)?.[1].ws, true);
     assert.equal(match(asr)?.[1].rewrite(asr), "/bailian/api-ws/v1/inference");
@@ -95,6 +102,22 @@ try {
     ]) {
       assert.equal(match(prefix + pathname), undefined, `unexpected proxy: ${prefix}${pathname}`);
     }
+  }
+  process.env.VITE_WEB_TOOLS_PROXY_TARGET = "";
+  process.env.VITE_BASE_URL = "/";
+  process.env.VITE_API_BASE_URL = "/";
+  const disabled = await createServer({
+    configFile: path.resolve("vite.config.ts"),
+    optimizeDeps: { noDiscovery: true, include: [] },
+    server: {host: "127.0.0.1", port: 0, hmr: false},
+  });
+  try {
+    await disabled.listen();
+    const response = await fetch(`http://127.0.0.1:${disabled.httpServer.address().port}/v1/tools/web-search`, {method: "POST"});
+    assert.equal(response.status, 503);
+    assert.equal((await response.json()).code, "web_tools_disabled");
+  } finally {
+    await disabled.close();
   }
   console.log("Vite proxy path boundaries, subpaths and configurable target passed.");
 } finally {

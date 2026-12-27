@@ -1,4 +1,5 @@
-import { Activity, BadgeDollarSign, Boxes, Cable, Gauge, KeyRound, Monitor, ServerCog, ShieldAlert, ShieldCheck, Users, type LucideIcon } from "lucide-react";
+import { WEB_TOOLS_ENABLED } from "./env";
+import { Globe, Activity, BadgeDollarSign, Boxes, Cable, Gauge, KeyRound, Monitor, ServerCog, ShieldAlert, ShieldCheck, Users, type LucideIcon } from "lucide-react";
 
 export type AdminRole = "super_admin" | "platform_admin" | "user";
 type NavigationItem = { to: string; label: string; shortLabel?: string; icon: LucideIcon; roles?: AdminRole[] };
@@ -21,6 +22,7 @@ const groups: NavigationGroup[] = [
   { label: "Models & channels", items: [
     { to: "/models", label: "Models", icon: Boxes, roles: administrators },
     { to: "/providers", label: "Channels", icon: ServerCog, roles: administrators },
+    ...(WEB_TOOLS_ENABLED ? [{ to: "/web-tools", label: "Web tools", icon: Globe, roles: administrators }] : []),
     { to: "/playground", label: "Playground", icon: Activity, roles: administrators },
   ] },
   { label: "Usage & billing", items: [

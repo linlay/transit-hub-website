@@ -90,8 +90,8 @@ export async function checkCompactUI(page, address, output, locale, msg) {
           assert.equal(await pagination.locator('.muted-cell').evaluate(e=>getComputedStyle(e).fontSize),'12px');
           if(width===320)assert.ok(await pagination.getByRole('button').evaluateAll(buttons=>buttons.every(b=>b.offsetWidth>=44 && b.offsetHeight>=44)),'touch pagination targets');
           const widths=await page.locator('.trace-summary-table thead th').evaluateAll(cells=>cells.map(cell=>cell.getBoundingClientRect().width));
-          const [time,member,prompt,protocol,calls,failed,actions]=widths;
-          assert.deepEqual([time,protocol,calls,failed,actions].map(Math.round),[120,104,80,80,64],`fixed trace columns at ${width}px`);
+          const [time,member,prompt,protocol,model,calls,failed,actions]=widths;
+          assert.deepEqual([time,protocol,model,calls,failed,actions].map(Math.round),[112,88,128,80,80,64],`fixed trace columns at ${width}px`);
           assert.ok(Math.abs(prompt-2*member)<=1,`prompt gets twice the member width at ${width}px`);
           assert.ok(await details.evaluate(button=>{
             const rect=button.getBoundingClientRect();

@@ -136,3 +136,31 @@ grep -F 'apiBaseUrl: "/gateway"' "$HTML_ROOT/runtime-config.js" >/dev/null
 grep -F 'location /internal/admin/ {' "$NGINX_CONF" >/dev/null
 grep -F 'location /internal/api/ {' "$NGINX_CONF" >/dev/null
 printf 'prepare-nginx runtime base path test passed\n'
+
+# The plugin is optional. Its route must win over the broad /v1 location
+# without making it a startup dependency of the model gateway.
+grep -F 'webTools: false' "$HTML_ROOT/runtime-config.js" >/dev/null
+grep -F 'web_tools_disabled' "$NGINX_CONF" >/dev/null
+for web_prefix in '' /hub /rewritten; do
+  DIST_SOURCE="$DIST_SOURCE" HTML_ROOT="$HTML_ROOT" NGINX_CONF="$NGINX_CONF" \
+    VITE_BASE_URL=/hub NGINX_BASE_URL=/ NGINX_API_BASE_URL="$web_prefix/" \
+    WEB_TOOLS_RESOLVER=127.0.0.11 TRANSIT_HUB_WEB_TOOLS_UPSTREAM=http://web-plugin:8080 \
+    TRANSIT_HUB_UPSTREAM=http://core:8080 sh "$ROOT_DIR/scripts/prepare-nginx.sh"
+  check_model_api_locations "$web_prefix" http://core:8080
+  grep -F 'webTools: true' "$HTML_ROOT/runtime-config.js" >/dev/null
+  grep -F 'resolver 127.0.0.11 valid=5s' "$NGINX_CONF" >/dev/null
+  for action in v1/tools/web-search v1/tools/web-fetch admin/web-tools/catalog; do
+    grep -F "location = $web_prefix/$action {" "$NGINX_CONF" >/dev/null
+    grep -F "proxy_pass \$web_origin/$action\$is_args\$args;" "$NGINX_CONF" >/dev/null
+  done
+done
+printf 'optional Web Tools routing tests passed\n'
+
+DIST_SOURCE="$DIST_SOURCE" HTML_ROOT="$HTML_ROOT" NGINX_CONF="$NGINX_CONF" \
+  VITE_BASE_URL=/ WEB_TOOLS_ADMIN_ONLY=true TRANSIT_HUB_WEB_TOOLS_UPSTREAM=https://web.example.org \
+  TRANSIT_HUB_UPSTREAM=http://core:8080 sh "$ROOT_DIR/scripts/prepare-nginx.sh"
+grep -F 'webTools: true' "$HTML_ROOT/runtime-config.js" >/dev/null
+grep -F 'proxy_pass $web_origin/admin/web-tools/catalog' "$NGINX_CONF" >/dev/null
+if grep -F 'proxy_pass $web_origin/v1/' "$NGINX_CONF"; then exit 1; fi
+grep -F 'web_tools_disabled' "$NGINX_CONF" >/dev/null
+printf 'Web Tools admin-only mode passed\n'

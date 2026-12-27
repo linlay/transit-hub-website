@@ -30,6 +30,7 @@ export default defineConfig(({ mode }) => {
   const baseUrl = normalizeBaseUrl(env.VITE_BASE_URL);
   const apiBaseUrl = normalizeApiBaseUrl(env.VITE_API_BASE_URL, baseUrl);
   const stripApiBaseUrl = apiBaseUrl ? new RegExp(`^${escapeRegExp(apiBaseUrl)}`) : null;
+  const webTarget = env.VITE_WEB_TOOLS_PROXY_TARGET?.trim();
   const devProxyTarget = env.VITE_DEV_PROXY_TARGET?.trim() || "http://localhost:8080";
   const proxyPath = (path: string) => {
     // Nginx and the gateway match /mcp exactly, allowing only a query string.
@@ -44,6 +45,17 @@ export default defineConfig(({ mode }) => {
     server: {
       port: 5173,
       proxy: {
+        [`^${escapeRegExp(apiBaseUrl)}/(?:v1/tools/web-(?:search|fetch)|admin/web-tools/[^/?]+)(?:\\?|$)`]: {
+          target: webTarget || "http://127.0.0.1:8081",
+          changeOrigin: true, rewrite: rewriteProxyPath, proxyTimeout: 45000,
+          bypass(req, res) {
+            if (webTarget) return;
+            if (!res) return false;
+            res.writeHead(503, { "Content-Type": "application/json" });
+            res.end(JSON.stringify({ code: "web_tools_disabled", error: "Web Tools disabled", retryable: false }));
+            return req.url || "/";
+          },
+        },
         [proxyPath("/admin")]: {
           target: devProxyTarget,
           changeOrigin: true,

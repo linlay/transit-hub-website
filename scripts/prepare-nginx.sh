@@ -101,6 +101,69 @@ write_upgrade_headers() {
 EOF
 }
 
+# Use a variable for the optional origin. Nginx must still start when its
+# container is absent, and discover the new IP after a plugin upgrade.
+write_web_tools_locations() {
+  prefix="$1"
+  cat <<'EOF'
+    location @web_tools_down {
+        default_type application/json;
+        access_log off;
+        return 503 '{"code":"web_tools_unavailable","error":"Web Tools unavailable","retryable":false}';
+    }
+    location @web_tools_busy {
+        default_type application/json;
+        access_log off;
+        return 429 '{"code":"web_concurrency_limited","error":"Web Tools busy","retryable":true}';
+    }
+    location @web_tools_large {
+        default_type application/json;
+        access_log off;
+        return 413 '{"code":"request_too_large","error":"Request too large","retryable":false}';
+    }
+EOF
+  for action in v1/tools/web-search v1/tools/web-fetch admin/web-tools/catalog admin/web-tools/settings admin/web-tools/account admin/web-tools/reload admin/web-tools/traces admin/web-tools/ledger admin/web-tools/daily admin/web-tools/costs admin/web-tools/audit; do
+    cat <<EOF
+    location = ${prefix}/${action} {
+        default_type application/json;
+        access_log off;
+EOF
+    if [ "$WEB_TOOLS_ENABLED" = false ] || { [ "${WEB_TOOLS_ADMIN_ONLY:-false}" = true ] && [ "${action%%/*}" = v1 ]; }; then
+      echo "        return 503 '{\"code\":\"web_tools_disabled\",\"error\":\"Web Tools disabled\",\"retryable\":false}';"
+    else
+      cat <<EOF
+        resolver $WEB_DNS valid=5s ipv6=off;
+        resolver_timeout 2s;
+        set \$web_origin "$WEB_ORIGIN";
+        proxy_pass \$web_origin/${action}\$is_args\$args;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host \$proxy_host;
+        proxy_ssl_server_name on;
+        proxy_ssl_verify on;
+        proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
+        proxy_next_upstream off;
+        proxy_intercept_errors off;
+        error_page 502 504 = @web_tools_down;
+        error_page 429 = @web_tools_busy;
+        error_page 413 = @web_tools_large;
+        client_max_body_size 128k;
+        proxy_connect_timeout 3s;
+        proxy_read_timeout 45s;
+        proxy_buffering off;
+        limit_conn web_connections 64;
+        limit_conn_status 429;
+EOF
+      case "$action" in
+        v1/*) echo '        proxy_set_header Cookie "";' ;;
+        admin/*) echo '        proxy_set_header Authorization "";'
+                 echo '        proxy_set_header X-API-Key "";' ;;
+      esac
+    fi
+    echo '    }'
+  done
+}
+
 write_admin_locations() {
   prefix="$1"
   cat <<EOF
@@ -224,6 +287,7 @@ write_runtime_config() {
   cat > "$INSTALL_PATH/runtime-config.js" <<EOF
 window.__TRANSIT_HUB_CONFIG__ = {
   baseUrl: "$(json_escape "$APP_PUBLIC_BASE_PATH")",
+  webTools: $WEB_TOOLS_ENABLED,
   apiBaseUrl: "$(json_escape "$runtime_api_base")"
 };
 EOF
@@ -244,6 +308,20 @@ rewrite_index_base() {
 APP_PUBLIC_BASE_PATH="$(normalize_path_prefix "${VITE_BASE_URL:-/}")"
 APP_INTERNAL_BASE_PATH="$(normalize_path_prefix "${NGINX_BASE_URL:-$APP_PUBLIC_BASE_PATH}")"
 TRANSIT_HUB_UPSTREAM="$(normalize_upstream "${TRANSIT_HUB_UPSTREAM:-}")"
+WEB_ORIGIN="${TRANSIT_HUB_WEB_TOOLS_UPSTREAM:-}"
+WEB_TOOLS_ENABLED=false
+if [ -n "$WEB_ORIGIN" ]; then
+  WEB_ORIGIN="${WEB_ORIGIN%/}"
+  WEB_DNS="${WEB_TOOLS_RESOLVER:-$(awk '/^nameserver [0-9.]+$/ {print $2; exit}' /etc/resolv.conf)}"
+  WEB_DNS="${WEB_DNS:-127.0.0.11}"
+  if printf '%s\n' "$WEB_ORIGIN" | grep -Eq '^https?://[A-Za-z0-9._-]+(:[0-9]{1,5})?$' &&
+     printf '%s\n' "$WEB_DNS" | awk -F '[.:]' 'NF!=4 && NF!=5 {exit 1} {for(i=1;i<=NF;i++) if ($i !~ /^[0-9]+$/ || $i>(i==5?65535:255) || (i==5 && !$i)) exit 1}' &&
+     [ "$(printf '%s' "$WEB_ORIGIN$WEB_DNS" | wc -l)" -eq 0 ]; then
+    WEB_TOOLS_ENABLED=true
+  else
+    echo 'Invalid Web Tools upstream or resolver. Web Tools disabled.' >&2
+  fi
+fi
 API_PREFIX="$(resolve_internal_api_prefix)"
 if [ "$API_PREFIX" = "/" ]; then
   API_LOCATION_PREFIX=""
@@ -265,6 +343,7 @@ write_runtime_config
 
 {
   cat <<'EOF'
+limit_conn_zone $server_name zone=web_connections:1m;
 map $http_upgrade $connection_upgrade {
     default upgrade;
     "" close;
@@ -279,6 +358,7 @@ server {
     index index.html;
 
 EOF
+  write_web_tools_locations "$API_LOCATION_PREFIX"
   write_admin_locations "$API_LOCATION_PREFIX"
   write_api_locations "$API_LOCATION_PREFIX"
   write_model_api_locations "$API_LOCATION_PREFIX"

@@ -546,3 +546,73 @@ export type UsageCalibration = {
   estimated_output_tokens: number;
   output_ratio: number | null;
 };
+
+export type WebBilling = { mode: "requests" | "free"; microcredits_per_request: string };
+export type WebSettings = {
+  revision: number;
+  disabled: boolean;
+  pin: string;
+  disabled_providers: string[] | null;
+  billing?: WebBilling;
+  micros_per_request?: Record<string, string>;
+};
+export type WebItem = {
+  service: { protocol: "web_search" | "web_fetch"; public_model: string; billing: WebBilling };
+  settings: WebSettings;
+  routes: {
+    provider: string;
+    pool: string;
+    upstream: string;
+    adapter: string;
+    currency: string;
+    micros_per_request: string;
+    data_region: string;
+    accounts: { name: string }[];
+  }[];
+};
+export type WebCatalog = {
+  items: WebItem[];
+  accounts: { ref: string; disabled: number; failures: number }[];
+  grants: { id: string; budget: string; allowed_models: string[]; quota_microcredits: string; request_quota: number }[];
+};
+export type WebDaily = {
+  day: string;
+  budget: string;
+  model: string;
+  requests: number;
+  billable_requests: number;
+  charged_microcredits: string;
+};
+export type WebCost = {
+  day: string;
+  provider: string;
+  upstream: string;
+  currency: string;
+  attempts: number;
+  units: number;
+  upstream_cost_micros: string;
+  unknown: number;
+};
+export type WebTrace = {
+  request_id: string;
+  at: string;
+  principal: string;
+  model: string;
+  protocol: string;
+  status: number;
+  code?: string;
+  duration_ms: number;
+  charged_microcredits: string;
+  attempts:
+    | {
+        provider: string;
+        pool: string;
+        account: string;
+        status: number;
+        code?: string;
+        duration_ms: number;
+        upstream_cost_micros: string | null;
+        currency: string;
+      }[]
+    | null;
+};

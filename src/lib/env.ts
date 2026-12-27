@@ -27,6 +27,7 @@ export function normalizeApiBaseUrl(value: string | undefined, fallbackBaseUrl: 
 }
 
 type RuntimeConfig = {
+  webTools?: boolean;
   baseUrl?: string;
   apiBaseUrl?: string;
 };
@@ -39,6 +40,7 @@ declare global {
 
 const runtimeConfig = typeof window === "undefined" ? {} : window.__TRANSIT_HUB_CONFIG__ ?? {};
 
+export const WEB_TOOLS_ENABLED = runtimeConfig.webTools ?? Boolean(import.meta.env.VITE_WEB_TOOLS_PROXY_TARGET);
 export const APP_BASE_URL = normalizeBaseUrl(runtimeConfig.baseUrl ?? import.meta.env.VITE_BASE_URL);
 export const API_BASE_URL = normalizeApiBaseUrl(
   runtimeConfig.apiBaseUrl ?? import.meta.env.VITE_API_BASE_URL,

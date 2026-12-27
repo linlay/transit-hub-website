@@ -2,6 +2,12 @@
 
 Transit Hub Website 是 Transit Hub 的 React + Vite 管理后台。生产环境中它是唯一对外暴露的入口，静态文件由 Nginx 托管，管理 API 请求会反向代理到运行时配置的后端 upstream。`TRANSIT_HUB_UPSTREAM` 必须在部署时显式配置。
 
+## 可选网页工具
+
+默认隐藏网页工具菜单。部署时将 `TRANSIT_HUB_WEB_TOOLS_UPSTREAM` 设为独立服务源站，例如 `http://transit-hub-web-tools:8080`。Nginx 按精确路径分流 `/v1/tools/web-search`、`/v1/tools/web-fetch` 和 Web 管理 API，按请求解析 Web 地址。可用 `WEB_TOOLS_RESOLVER` 指定 IPv4 DNS。插件未启动时原模型上游仍可用。仅使用管理功能时设置 `WEB_TOOLS_ADMIN_ONLY=true`，将公开流量放到单独的 Web 入口。
+
+本地开发设置 `VITE_WEB_TOOLS_PROXY_TARGET=http://127.0.0.1:8081`。代理配置只接收服务地址，不要放入 Web 密钥。运行 `npm run build` 后可用 `node scripts/web-tools.test.mjs` 检查菜单、定价、手机布局与追踪。代理回归使用 `node scripts/dev-proxy.test.mjs` 和 `sh scripts/prepare-nginx.test.sh`。
+
 ## 管理功能
 
 - Dashboard：请求、Token、成本、错误率和活跃设备概览。

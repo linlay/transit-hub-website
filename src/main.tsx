@@ -1,3 +1,4 @@
+import { WEB_TOOLS_ENABLED } from "./lib/env";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
@@ -22,6 +23,7 @@ const Login = React.lazy(() => import("./pages/Login").then(module => ({ default
 const ModelDetail = React.lazy(() => import("./pages/ModelDetail").then(module => ({ default: module.ModelDetail })));
 const Models = React.lazy(() => import("./pages/Models").then(module => ({ default: module.Models })));
 const Pricing = React.lazy(() => import("./pages/Pricing").then(module => ({ default: module.Pricing })));
+const WebTools = React.lazy(() => import("./pages/WebTools"));
 const Playground = React.lazy(() => import("./pages/Playground").then(module => ({ default: module.Playground })));
 const Channels = React.lazy(() => import("./pages/Channels").then(module => ({ default: module.Channels })));
 const ClientDevices = React.lazy(() => import("./pages/ClientDevices").then(module => ({ default: module.ClientDevices })));
@@ -99,6 +101,7 @@ function App() {
                     <Route path="/usage-audit" element={<UsageAudit />} />
                     <Route path="/pricing" element={<Pricing />} />
                     <Route path="/providers" element={<Channels />} />
+                    {WEB_TOOLS_ENABLED && <Route path="/web-tools" element={<WebTools />} />}
                     <Route path="/playground" element={<Playground />} />
                     <Route path="/provider-tests" element={<Navigate to="/playground" replace />} />
                     <Route path="/users" element={<Users />} />
