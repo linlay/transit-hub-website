@@ -1,6 +1,15 @@
 // Enterprise UI messages use English source keys, matching the existing i18n contract.
 export const enterpriseZhCN: Record<string, string> = {
   "Web tools": "网页工具",
+  "Unified Credits": "合并账单",
+  "Open an offline statement locally. Files stay in this browser. No balances change.": "本地读取离线账单，文件不会上传，也不会修改余额。",
+  "Open Credits statement": "打开 Credits 账单",
+  "Open this page over HTTPS or localhost to verify statements.": "请通过 HTTPS 或 localhost 打开本页，以便校验账单。",
+  "Invalid statement, inconsistent totals or file larger than 8 MiB.": "账单无效、金额不一致或文件超过 8 MiB。",
+  "Totals include model usage, gaps and Web charges. Adjustments and backfills are shown separately.": "合计包含模型用量、未追踪用量和网页工具费用。报表调整与历史回填单独列示。",
+  "Web budget": "网页工具预算",
+  "Model usage": "模型用量",
+  "Combined Credits": "合计 Credits",
   "Web permissions": "工具授权",
   "Web usage": "工具用量",
   "Upstream costs": "采购成本",

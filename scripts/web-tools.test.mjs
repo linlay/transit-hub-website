@@ -1,6 +1,7 @@
 // Exercise the optional UI using built assets and synthetic management APIs.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
 import { chromium } from "playwright";
 
 const browser = await chromium.launch({
@@ -91,7 +92,7 @@ try {
       if (path.startsWith("/admin/") || path.startsWith("/api/")) return respond({ items: [] });
       return route.fulfill({ body: await readFile("dist/index.html"), contentType: "text/html" });
     });
-    await page.goto(enabled ? "http://hub.example/web-tools" : "http://hub.example/playground");
+    await page.goto(enabled ? "https://hub.example/web-tools" : "https://hub.example/playground");
     await page.locator("main section.page").first().waitFor();
     assert.equal(await page.locator('a[href="/web-tools"]').count(), Number(enabled));
     if (enabled) {
@@ -106,6 +107,46 @@ try {
       assert.equal(writes[0].settings.revision, 2);
       await page.setViewportSize({ width: 360, height: 780 });
       assert.ok(await page.evaluate(() => document.body.scrollWidth <= innerWidth + 1));
+      await page.getByLabel("Web tools", { exact: true }).selectOption("Unified Credits");
+      const upload = page.getByLabel("Open Credits statement");
+      const statement = {
+        charged_microcredits: "9007199254746010",
+        format: "transit-hub-credits-v1",
+        from: "2026-12-20",
+        items: [
+          {
+            adjustment_microcredits: "-15",
+            backfill_microcredits: "81",
+            charged_microcredits: "9007199254746010",
+            gap_microcredits: "17",
+            model_microcredits: "9007199254740993",
+            owner_id: "独立测试组",
+            owner_type: "virtual_org",
+            web_billable_requests: "1",
+            web_microcredits: "5000",
+          },
+        ],
+        timezone: "Asia/Shanghai",
+        to_exclusive: "2026-12-21",
+      };
+      const payload = {
+        ...statement,
+        statement_id: createHash("sha256").update(JSON.stringify(statement)).digest("hex"),
+      };
+      const loadStatement = async (data) =>
+        upload.setInputFiles({
+          name: "credits.json",
+          mimeType: "application/json",
+          buffer: Buffer.from(JSON.stringify(data)),
+        });
+      await loadStatement(payload);
+      await page.getByText("9007199254.74601 Credits", { exact: true }).waitFor();
+      await page.getByRole("cell", { name: /独立测试组/ }).waitFor();
+      assert.ok(await page.evaluate(() => document.body.scrollWidth <= innerWidth + 1));
+      await loadStatement({ ...payload, charged_microcredits: "0" });
+      await page.getByRole("alert").filter({ hasText: "Invalid statement" }).waitFor();
+      assert.equal(await page.getByRole("cell", { name: /独立测试组/ }).count(), 0);
+      assert.equal(writes.length, 1);
       await page.getByLabel("Web tools", { exact: true }).selectOption("Recent requests");
       await page.getByText("thr_0123456789ABCDEFGHIJKLMNOP", { exact: true }).click();
       await page

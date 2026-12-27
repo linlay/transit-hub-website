@@ -8,6 +8,8 @@ Transit Hub Website 是 Transit Hub 的 React + Vite 管理后台。生产环境
 
 本地开发设置 `VITE_WEB_TOOLS_PROXY_TARGET=http://127.0.0.1:8081`。代理配置只接收服务地址，不要放入 Web 密钥。运行 `npm run build` 后可用 `node scripts/web-tools.test.mjs` 检查菜单、定价、手机布局与追踪。代理回归使用 `node scripts/dev-proxy.test.mjs` 和 `sh scripts/prepare-nginx.test.sh`。
 
+在「网页工具」中选择「合并账单」，可以通过 HTTPS 或 localhost 打开服务端离线工具生成的 JSON 文件。文件最多 8 MiB，浏览器校验摘要、预算归属和金额后分页展示。文件只在当前页面内存中处理，切换标签后清除。此视图不修改模型或 Web 额度。
+
 ## 管理功能
 
 - Dashboard：请求、Token、成本、错误率和活跃设备概览。

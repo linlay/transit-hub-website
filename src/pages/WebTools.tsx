@@ -8,6 +8,7 @@ import { Select } from "../components/ThemedControls";
 import { credits, microcredits, enterpriseRequest as request } from "../lib/enterprise";
 import { dateTime } from "../lib/format";
 import { useI18n } from "../lib/i18n";
+import { WebStatement } from "./WebStatement";
 import type { WebBilling, WebCatalog, WebItem, WebTrace, WebCost, WebDaily, WebSettings } from "../lib/types";
 
 const root = "/admin/web-tools/";
@@ -18,6 +19,7 @@ const sections = [
   "Upstream costs",
   "Recent requests",
   "Change history",
+  "Unified Credits",
 ] as const;
 type Edit =
   | { kind: "settings"; item: WebItem }
@@ -35,6 +37,7 @@ export default function WebTools() {
   const catalog = useQuery({
     queryKey: ["web-tools", "catalog"],
     queryFn: () => request<WebCatalog>(root + "catalog"),
+    enabled: tab !== "Unified Credits",
   });
   const daily = useQuery({
     queryKey: ["web-tools", "daily"],
@@ -56,14 +59,16 @@ export default function WebTools() {
     queryFn: () => request<Audit[]>(root + "audit"),
     enabled: tab === "Change history",
   });
-  const current = [catalog, catalog, daily, costs, traces, audit][sections.indexOf(tab)];
+  const current = [catalog, catalog, daily, costs, traces, audit, catalog][sections.indexOf(tab)];
   const refresh = () => client.invalidateQueries({ queryKey: ["web-tools"] });
   usePageActions(
-    <>
-      <RefreshButton onClick={refresh} isRefreshing={current.isFetching} />
-      <button onClick={() => setEdit({ kind: "reload" })}>{t("Reload Web configuration")}</button>
-    </>,
-    [t, client, current.isFetching],
+    tab === "Unified Credits" ? null : (
+      <>
+        <RefreshButton onClick={refresh} isRefreshing={current.isFetching} />
+        <button onClick={() => setEdit({ kind: "reload" })}>{t("Reload Web configuration")}</button>
+      </>
+    ),
+    [t, client, current.isFetching, tab],
   );
   const accounts = new Map<string, string>();
   for (const item of catalog.data?.items ?? [])
@@ -78,6 +83,7 @@ export default function WebTools() {
     "Upstream costs": ["Date", "Provider", "Upstream", "Attempts", "Billable requests", "Unknown", "Upstream costs"],
     "Recent requests": ["Time", "Request ID", "Principal", "Model", "Status", "Attempts", "Charged"],
     "Change history": ["Time", "Actor", "Action", "Target", "Reason"],
+    "Unified Credits": [],
   }[tab];
   const empty =
     tab === "Web permissions"
@@ -117,129 +123,136 @@ export default function WebTools() {
             </form>
           )}
         </div>
-        <QueryFeedback query={current} />
-        {tab === "Services" && (
-          <p className="finance-note">
-            {t("Prices apply to usable Web results. Model concurrency and budgets are separate.")}
-          </p>
-        )}
-        {tab === "Web permissions" && (
-          <p className="finance-note">{t("Edit grants in the Web Tools configuration, then reload.")}</p>
-        )}
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                {columns.map((c) => (
-                  <th key={c}>{t(c)}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {tab === "Services" &&
-                catalog.data?.items.map((item) => {
-                  const { service, settings, routes } = item;
-                  const price = settings.billing ?? service.billing;
-                  return (
-                    <tr key={service.public_model}>
-                      <td>
-                        {service.public_model}
-                        <small>POST /v1/tools/{service.protocol.replace("_", "-")}</small>
-                      </td>
-                      <td>
-                        {routes.map((r) => (
-                          <div key={r.provider}>
-                            {r.provider} / {r.pool} {settings.pin === r.provider && t("Pinned")}{" "}
-                            {settings.disabled_providers?.includes(r.provider) && t("Disabled")}
-                            <small>
-                              {r.adapter} · {r.upstream} · {r.data_region} ·{" "}
-                              {credits(settings.micros_per_request?.[r.provider] ?? r.micros_per_request)} {r.currency}
-                            </small>
-                          </div>
-                        ))}
-                      </td>
-                      <td>{price.mode === "free" ? t("Free") : credits(price.microcredits_per_request)}</td>
-                      <td>{t(settings.disabled ? "Disabled" : "Enabled")}</td>
-                      <td>
-                        <button onClick={() => setEdit({ kind: "settings", item })}>{t("Configure")}</button>
+        {tab === "Unified Credits" ? (
+          <WebStatement />
+        ) : (
+          <>
+            <QueryFeedback query={current} />
+            {tab === "Services" && (
+              <p className="finance-note">
+                {t("Prices apply to usable Web results. Model concurrency and budgets are separate.")}
+              </p>
+            )}
+            {tab === "Web permissions" && (
+              <p className="finance-note">{t("Edit grants in the Web Tools configuration, then reload.")}</p>
+            )}
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    {columns.map((c) => (
+                      <th key={c}>{t(c)}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {tab === "Services" &&
+                    catalog.data?.items.map((item) => {
+                      const { service, settings, routes } = item;
+                      const price = settings.billing ?? service.billing;
+                      return (
+                        <tr key={service.public_model}>
+                          <td>
+                            {service.public_model}
+                            <small>POST /v1/tools/{service.protocol.replace("_", "-")}</small>
+                          </td>
+                          <td>
+                            {routes.map((r) => (
+                              <div key={r.provider}>
+                                {r.provider} / {r.pool} {settings.pin === r.provider && t("Pinned")}{" "}
+                                {settings.disabled_providers?.includes(r.provider) && t("Disabled")}
+                                <small>
+                                  {r.adapter} · {r.upstream} · {r.data_region} ·{" "}
+                                  {credits(settings.micros_per_request?.[r.provider] ?? r.micros_per_request)}{" "}
+                                  {r.currency}
+                                </small>
+                              </div>
+                            ))}
+                          </td>
+                          <td>{price.mode === "free" ? t("Free") : credits(price.microcredits_per_request)}</td>
+                          <td>{t(settings.disabled ? "Disabled" : "Enabled")}</td>
+                          <td>
+                            <button onClick={() => setEdit({ kind: "settings", item })}>{t("Configure")}</button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  {tab === "Web permissions" &&
+                    catalog.data?.grants.map((g) => (
+                      <tr key={g.id}>
+                        <td>{g.id}</td>
+                        <td>{g.budget}</td>
+                        <td>{g.allowed_models.join(", ")}</td>
+                        <td>{g.request_quota || "∞"}</td>
+                        <td>{g.quota_microcredits === "0" ? "∞" : credits(g.quota_microcredits)}</td>
+                      </tr>
+                    ))}
+                  {tab === "Web usage" &&
+                    daily.data?.map((r, i) => (
+                      <tr key={i}>
+                        <td>{r.day}</td>
+                        <td>{r.budget}</td>
+                        <td>{r.model}</td>
+                        <td>{r.requests}</td>
+                        <td>{r.billable_requests}</td>
+                        <td>{credits(r.charged_microcredits)} Credits</td>
+                      </tr>
+                    ))}
+                  {tab === "Upstream costs" &&
+                    costs.data?.map((r, i) => (
+                      <tr key={i}>
+                        <td>{r.day}</td>
+                        <td>{r.provider}</td>
+                        <td>{r.upstream}</td>
+                        <td>{r.attempts}</td>
+                        <td>{r.units}</td>
+                        <td>{r.unknown}</td>
+                        <td>
+                          {credits(r.upstream_cost_micros)} {r.currency}
+                        </td>
+                      </tr>
+                    ))}
+                  {tab === "Recent requests" &&
+                    traces.data?.map(({ document: r }) => (
+                      <tr key={r.request_id}>
+                        <td>{dateTime(r.at)}</td>
+                        <td>
+                          <button className="table-link" onClick={() => setTrace(r)}>
+                            {r.request_id}
+                          </button>
+                        </td>
+                        <td>{r.principal || "—"}</td>
+                        <td>{r.model || r.protocol}</td>
+                        <td>
+                          {r.status} {r.code}
+                          <small>{r.duration_ms} ms</small>
+                        </td>
+                        <td>{r.attempts?.length ?? 0}</td>
+                        <td>{credits(r.charged_microcredits)} Credits</td>
+                      </tr>
+                    ))}
+                  {tab === "Change history" &&
+                    audit.data?.map((r, i) => (
+                      <tr key={i}>
+                        <td>{dateTime(r.at)}</td>
+                        <td>{r.actor}</td>
+                        <td>{r.action}</td>
+                        <td>{r.target}</td>
+                        <td>{r.reason}</td>
+                      </tr>
+                    ))}
+                  {empty && !current.isLoading && !current.error && (
+                    <tr>
+                      <td colSpan={columns.length} className="muted-cell">
+                        {t("No records yet")}
                       </td>
                     </tr>
-                  );
-                })}
-              {tab === "Web permissions" &&
-                catalog.data?.grants.map((g) => (
-                  <tr key={g.id}>
-                    <td>{g.id}</td>
-                    <td>{g.budget}</td>
-                    <td>{g.allowed_models.join(", ")}</td>
-                    <td>{g.request_quota || "∞"}</td>
-                    <td>{g.quota_microcredits === "0" ? "∞" : credits(g.quota_microcredits)}</td>
-                  </tr>
-                ))}
-              {tab === "Web usage" &&
-                daily.data?.map((r, i) => (
-                  <tr key={i}>
-                    <td>{r.day}</td>
-                    <td>{r.budget}</td>
-                    <td>{r.model}</td>
-                    <td>{r.requests}</td>
-                    <td>{r.billable_requests}</td>
-                    <td>{credits(r.charged_microcredits)} Credits</td>
-                  </tr>
-                ))}
-              {tab === "Upstream costs" &&
-                costs.data?.map((r, i) => (
-                  <tr key={i}>
-                    <td>{r.day}</td>
-                    <td>{r.provider}</td>
-                    <td>{r.upstream}</td>
-                    <td>{r.attempts}</td>
-                    <td>{r.units}</td>
-                    <td>{r.unknown}</td>
-                    <td>
-                      {credits(r.upstream_cost_micros)} {r.currency}
-                    </td>
-                  </tr>
-                ))}
-              {tab === "Recent requests" &&
-                traces.data?.map(({ document: r }) => (
-                  <tr key={r.request_id}>
-                    <td>{dateTime(r.at)}</td>
-                    <td>
-                      <button className="table-link" onClick={() => setTrace(r)}>
-                        {r.request_id}
-                      </button>
-                    </td>
-                    <td>{r.principal || "—"}</td>
-                    <td>{r.model || r.protocol}</td>
-                    <td>
-                      {r.status} {r.code}
-                      <small>{r.duration_ms} ms</small>
-                    </td>
-                    <td>{r.attempts?.length ?? 0}</td>
-                    <td>{credits(r.charged_microcredits)} Credits</td>
-                  </tr>
-                ))}
-              {tab === "Change history" &&
-                audit.data?.map((r, i) => (
-                  <tr key={i}>
-                    <td>{dateTime(r.at)}</td>
-                    <td>{r.actor}</td>
-                    <td>{r.action}</td>
-                    <td>{r.target}</td>
-                    <td>{r.reason}</td>
-                  </tr>
-                ))}
-              {empty && !current.isLoading && !current.error && (
-                <tr>
-                  <td colSpan={columns.length} className="muted-cell">
-                    {t("No records yet")}
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
       </section>
       {tab === "Services" && accounts.size > 0 && (
         <section className="panel">
